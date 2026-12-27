@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>متابعة المعاملات</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--p:#2c1b47;--p2:#3f2a61;--g:#cda076;--ink:#1f1730;--mute:#665f73;--line:#e6e1ec;--red:#b3261e;--ok:#1b7540;--work:#5a3a9c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f3f1f7;color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1{font-size:24px;line-height:1.35;margin:0}h2{font-size:18px;margin:0 0 14px}p{margin:0 0 12px}
+button{font:inherit;font-weight:600;min-height:44px;padding:6px 16px;border:1px solid #bdb3cb;border-radius:10px;background:#fff;color:var(--p);cursor:pointer}
+button.go{background:var(--p);border-color:var(--p);color:#fff}button.go:hover{background:var(--p2)}button.wide{width:100%;min-height:50px}
+button:disabled{opacity:.55}:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+label{display:block;margin-bottom:14px;font-weight:600}
+input,select,textarea{display:block;width:100%;min-height:48px;margin-top:5px;padding:8px 12px;font:inherit;font-weight:400;border:1px solid #9a91a8;border-radius:10px;background:#fff;color:inherit}
+.err{color:var(--red);font-weight:600}.err:empty{display:none}.mute{color:var(--mute)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* frame */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:var(--p);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow-y:auto}
+aside img{width:128px;height:128px;margin:0 auto 14px;border-radius:12px}
+aside button{display:flex;gap:12px;align-items:center;background:none;border:0;color:#efe9f6;text-align:start;min-height:48px;font-weight:500}aside button:hover{background:var(--p2)}aside .on{background:var(--g);color:var(--p);font-weight:700}aside .on:hover{background:var(--g)}
+aside .end{margin-top:auto;border-top:1px solid #ffffff38;padding-top:12px;display:grid}aside .end span{display:flex;gap:12px;padding:6px 16px;align-items:center}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;gap:14px;align-items:center}.top h1{flex:1}.top div{line-height:1.3;text-align:end}.top small{color:var(--mute)}
+#menu,#shade{display:none}#bell{position:relative;padding:6px 11px;display:grid;place-items:center}#bell b{position:absolute;top:-7px;inset-inline-start:-7px;background:var(--red);color:#fff;border-radius:20px;font-size:13px;line-height:22px;min-width:22px;padding:0 5px}
+main{padding:20px 22px 48px;max-width:1500px}
+/* pieces */
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 1px 3px #2c1b470f}.card+.card{margin-top:16px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.kpi button{display:flex;justify-content:space-between;align-items:center;text-align:start;padding:16px 20px;border-radius:16px;border-color:var(--line);color:var(--ink)}.kpi b{display:block;font-size:34px;line-height:1.15}.kpi i{width:58px;height:58px;border-radius:50%;display:grid;place-items:center}.kpi i svg{width:28px;height:28px}
+.k1 i{background:#ebe5f5;color:var(--p)}.k2 i{background:#f8eddf;color:#8a5a22}.k3 i{background:#e0f2e7;color:var(--ok)}.k4 i{background:#fbe5e3;color:var(--red)}.k4 span span{color:var(--red)}
+.board{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 290px;align-items:stretch}.board .card{margin:0}.pair{display:grid;gap:16px;grid-template-columns:1fr 1fr}.col{display:grid;gap:16px;align-content:start}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.head h2{margin:0}
+table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--mute);font-weight:600;background:#f8f6fb}tbody tr:last-child td{border-bottom:0}td button{display:inline-flex;gap:6px;align-items:center;padding:4px 12px;white-space:nowrap}
+.no{font-weight:700;direction:ltr;unicode-bidi:isolate}.tag{display:inline-block;border-radius:8px;padding:2px 12px;font-size:15px;font-weight:600;white-space:nowrap}.tag.w{background:#ebe5f5;color:var(--work)}.tag.l{background:#fbe0dd;color:#96201a}.tag.d{background:#dcf1e4;color:#14603a}.bad{color:var(--red);font-weight:700}
+.donut{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center}.donut svg{width:180px;height:180px;flex:none}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 150px}.donut li{display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}.donut li:last-child{border:0}.donut li b{margin-inline-start:auto}.donut i{width:14px;height:14px;border-radius:4px;flex:none}
+.perf{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1.4fr) 48px;gap:12px;align-items:center;padding:8px 0}.perf span{line-height:1.35}.perf small{display:block;color:var(--mute)}.perf div{height:12px;border-radius:8px;background:#ebe7f1;overflow:hidden}.perf div i{display:block;height:100%;background:var(--p);border-radius:8px}
+.steps{list-style:none;margin:14px 0 0;padding:0}.steps li{position:relative;padding:0 34px 20px 0;line-height:1.45}.steps li::before{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;border:3px solid #cfc7da;background:#fff;box-sizing:border-box}.steps li:not(:last-child)::after{content:"";position:absolute;right:11px;top:23px;bottom:-1px;width:2px;background:#cfc7da}
+.steps .ok::before{background:var(--ok);border-color:var(--ok)}.steps .ok::after{background:var(--ok)!important}.steps .now::before{border-color:var(--work);border-width:6px}.steps .now b{color:var(--work)}.steps small{display:block;color:var(--mute)}
+.two{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.new{text-align:center;border:2px solid var(--g)}.new b{display:block;font-size:32px}
+dialog{width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;border:0;border-radius:16px;padding:20px;color:inherit}dialog::backdrop{background:#1a0f2bb0}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}dt{color:var(--mute);font-size:14px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.part{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+/* client & sign-in */
+.solo{min-height:100vh;background:linear-gradient(var(--p) 0 300px,#f3f1f7 300px);padding:26px 16px 40px}.solo>*{max-width:520px;margin-inline:auto}.solo header{text-align:center;color:#fff;margin-bottom:20px}.solo header img{width:128px;height:128px;border-radius:14px}.solo header p{margin:6px 0 0;font-weight:600}.solo .card{padding:22px}.solo h1{margin-bottom:14px}.solo footer{text-align:center;margin-top:18px}
+.res dl{grid-template-columns:1fr 1fr;margin-top:0}.res dd{font-size:19px}.noteb{background:#faf1e6;border:1px solid var(--g);border-radius:12px;padding:12px 14px;white-space:pre-line}.noteb b{display:block}
+#demo{background:var(--g);color:#1f1230;padding:10px 16px}#demo p{margin:0 0 6px;font-size:15px}#demo div{display:flex;gap:8px;overflow-x:auto;padding:3px}#demo button{flex:none;min-height:44px;padding:4px 14px;border-color:#1f1230;color:#1f1230;background:#ffffffb0;font-size:15px}#demo button.on{background:#1f1230;color:#fff}
+@media(max-width:1180px){.board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){
+.app{display:block}#menu{display:grid;place-items:center;padding:6px 10px}aside{display:none}.nav aside{display:flex;position:fixed;inset-block:0;inset-inline-start:0;width:250px;z-index:5;height:100%}.nav #shade{display:block;position:fixed;inset:0;background:#1a0f2b99;z-index:4}
+.top{padding:10px 14px}.top h1{font-size:19px}main{padding:14px 14px 40px}.kpi{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.kpi button{padding:12px}.kpi b{font-size:28px}.kpi i{width:42px;height:42px}.kpi i svg{width:22px;height:22px}.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border:0}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:end}.stack td::before{content:attr(data-l);color:var(--mute);text-align:start}.stack td.act{padding-top:8px}.stack td.act::before{content:none}.stack td.act button{flex:1;justify-content:center;min-height:44px}.stack td.act .row{flex:1}.top .who{display:none}}
+/* files & hand-over */
+input[type=checkbox]{width:22px;height:22px;min-height:22px;margin:0;flex:none;accent-color:var(--p)}.cks{border:0;padding:0;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px}.cks legend{font-weight:600;margin-bottom:6px}.cks label,.up{display:flex;gap:10px;align-items:center;margin:0;min-height:44px;padding:6px 14px;border:1px solid #bdb3cb;border-radius:10px;cursor:pointer}
+.up{justify-content:center;border:2px dashed var(--p);color:var(--p)}.up input{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0}.up:focus-within{outline:3px solid var(--g)}
+.file{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.file span{flex:1 1 120px;overflow-wrap:anywhere;line-height:1.4}.file small,.steps small{display:block;color:var(--mute)}.file button{padding:4px 12px}
+h3{font-size:16px;margin:12px 0 2px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--red)}.noteb.red{background:#fdeeec;border-color:var(--red)}.noteb{margin:12px 0}.wide+.err,.up+.err{margin:10px 0 0}
+</style>
+</head>
+<body>
+<div id="v"></div>
+<dialog id="d" aria-label="تفاصيل المعاملة"></dialog>
+<script>window.API = 'https://script.google.com/macros/s/AKfycby4Ozc3U6xkimSbej3VEeiW4bfZx8NlREWd8L1ySmRW9RIYu0i-G4rNZ7Y5tqUnovmV/exec';</script>
+<script>
+(() => {
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s), LOGO = 'data:image/webp;base64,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', CO = 'شركة حسن علي السيد للاستشارات الهندسية';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const P = {home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', file: 'M6 3h8l4 4v14H6zM9 11h6M9 15h6', plus: 'M12 5v14M5 12h14', users: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 010 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500', chart: 'M4 20h16M7 17v-5M12 17V6M17 17V9', hat: 'M3 17h18M5 17v-2a7 7 0 0114 0v2M10 8V5h4v3', gear: 'M12 15.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100', out: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4.500 3.500-7 8-7s8 2.500 8 7', bell: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4', menu: 'M4 7h16M4 12h16M4 17h16', eye: 'M2 12s3.500-6 10-6 10 6 10 6-3.500 6-10 6S2 12 2 12zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z', layers: 'M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5', check: 'M5 12.500l4.500 4.500L19 7.500', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.500 2', warn: 'M12 3.500l9.500 17h-19zM12 10v4.500M12 17.500v.1'};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const day = t => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {timeZone: 'Asia/Riyadh', day: 'numeric', month: 'long', year: 'numeric'});
+const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? n + ' أيام' : n + ' يوماً';
+const at = t => day(t) + '، ' + new Date(t).toLocaleTimeString('ar-SA-u-nu-latn', {timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit'});
+const stay = (t, end) => { const n = Math.floor(((end || Date.now()) - t.since) / 864e5); return n < 1 ? 'أقل من يوم' : days(n); };
+const COLOR = {arch: '#5a3a9c', str: '#b87a1e', survey: '#3b82d6', elec: '#c2416b', mech: '#12a08a', review: '#8a8494'};
+let T = '', D = null, tab = '', F = {dept: '', state: '', q: ''}, shown = '', look = '';      // shown: a new number or PIN, displayed once; look: number in the side panel
+const keep = t => { T = t; try { t ? sessionStorage.setItem('mt', t) : sessionStorage.removeItem('mt'); } catch (e) {} };
+try { T = sessionStorage.getItem('mt') || ''; } catch (e) {}
+const call = (action, args) => (window.DEMO ? window.DEMO(action, T, args) : window.API ? fetch(window.API, {method: 'POST', credentials: 'omit', body: JSON.stringify({action, token: T, args: args || {}})}).then(r => r.json()).catch(() => { throw new Error('تعذر الاتصال. حاول مرة أخرى.'); }) : new Promise((ok, no) => google.script.run.withSuccessHandler(x => ok(JSON.parse(x))).withFailureHandler(() => no(new Error('تعذر الاتصال. حاول مرة أخرى.'))).api(action, T, args || {})))
+  .then(r => { if (r.error === 'LOGIN') { keep(''); D = null; if ($('#d').open) $('#d').close(); login(); throw new Error('انتهت الجلسة. ادخل مرة أخرى.'); } if (r.error) throw new Error(r.error); return r.ok; });
+// Runs a button's work: no double press, and the message appears beside the button.
+const work = async (box, f) => {
+  const e = box.querySelector('.err'), b = [...box.querySelectorAll('button')].filter(x => !x.disabled);
+  if (e) e.textContent = ''; b.forEach(x => { x.disabled = true; });
+  try { await f(); } catch (x) { const p = e && e.isConnected ? e : $('.err'); if (p) p.textContent = x.message; } finally { b.forEach(x => { x.disabled = false; }); }
+};
+const form = (id, f) => { const x = $(id); if (x) x.onsubmit = ev => { ev.preventDefault(); work(x, () => f(Object.fromEntries(new FormData(x)))); }; };
+const ERR = '<p class="err" role="alert"></p>';
+
+/* the client's own page, and sign-in */
+const solo = (body, foot) => { document.body.classList.remove('nav'); $('#v').innerHTML = `<div class="solo"><header><img src="${LOGO}" alt="ALSAYED"><p>${CO}</p></header>${body}<footer>${foot}</footer></div>`; };
+function client() {
+  solo(`<div class="card"><h1>متابعة معاملتك</h1><form id="f"><label>رقم الجوال أو رقم المعاملة<input id="number" name="number" type="tel" inputmode="tel" autocomplete="off" dir="ltr" required></label><button class="go wide">عرض الحالة</button>${ERR}</form></div><div id="r" aria-live="polite"></div>`, '<button id="staff">دخول الموظفين</button>');
+  form('#f', async a => {
+    $('#r').innerHTML = '';
+    const r = await call('track', a);
+    $('#r').innerHTML = r.list.map(t => `<div class="card res" style="margin-top:16px"><dl><div><dt>رقم المعاملة</dt><dd><span class="no">${esc(t.number)}</span></dd></div><div><dt>نوع المشروع</dt><dd>${esc(t.type)}</dd></div><div><dt>حالة الطلب</dt><dd><span class="tag ${t.dept ? 'w' : 'd'}">${esc(t.state)}</span></dd></div>${t.dept ? `<div><dt>القسم الحالي</dt><dd>${esc(t.dept)}</dd></div>` : ''}<div><dt>آخر تحديث</dt><dd>${day(t.updated)}</dd></div></dl>${t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : '<p class="mute">لا توجد ملاحظات أو نواقص.</p>'}</div>`).join('');
+  });
+  $('#staff').onclick = login;
+}
+function login() {
+  solo(`<div class="card"><h1>دخول الموظفين</h1><form id="f"><label>رقم الجوال<input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="username" dir="ltr" required></label><label>الرمز<input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" dir="ltr" required></label><button class="go wide">دخول</button>${ERR}</form></div>`, '<button id="back">صفحة العميل</button>');
+  form('#f', async a => { keep((await call('login', a)).token); start(); await load(); });
+  $('#back').onclick = client;
+}
+const start = () => { tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
+
+/* staff frame */
+const MENU = {manager: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients']};
+const TAB = {home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
+async function load() { D = await call('home'); draw(); }
+function draw() {
+  const m = D.me.role, menu = MENU[m] || ['tx'], eng = m in D.depts, late = D.tx.filter(t => eng ? t.fresh : t.late).length, bell = eng ? 'المعاملات الجديدة' : 'المعاملات المتأخرة'; tab = menu.includes(tab) ? tab : menu[0];
+  document.body.classList.remove('nav');
+  $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
+    <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? 'نظام متابعة معاملات المكتب الهندسي' : tab === 'tx' && D.depts[m] ? esc(D.depts[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.depts[m] || {manager: 'المدير', reception: 'الاستقبال'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
+    <main>${shown}${VIEW[tab]()}</main></div></div>`;
+  shown = '';
+  $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+  $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
+  $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('tx', {state: 'late'}); else if (n) open(n.number); };
+  $('#out').onclick = async () => { try { await call('logout'); } catch (e) {} keep(''); D = null; client(); };
+  (BIND[tab] || (() => {}))(); openers();
+}
+const go = (k, f) => { tab = k; F = {dept: '', state: '', q: '', ...f}; work($('.top'), load); scrollTo(0, 0); };
+const openers = () => $$('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
+
+/* pieces */
+const tag = t => t.done ? '<span class="tag d">مكتملة</span>' : t.fresh ? `<span class="tag d">${t.returned ? 'مُرجعة إليك' : 'جديدة'}</span>` : t.late ? `<span class="tag l">متأخرة ${days(t.late)}</span>` : '<span class="tag w">قيد العمل</span>';
+const td = (l, v, c = '') => `<td data-l="${l}" class="${c}">${v}</td>`;
+const table = rows => {
+  const eng = D.me.role !== 'reception', H = ['رقم المعاملة', 'اسم العميل', 'نوع المشروع', 'القسم الحالي', ...(eng ? ['المهندس'] : []), 'حالة المعاملة', 'المدة في القسم', ''];
+  return rows.length ? `<table class="stack"><thead><tr>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(t => `<tr>${td(H[0], `<span class="no">${esc(t.number)}</span>`)}${td(H[1], esc(t.client))}${td(H[2], esc(t.type))}${td(H[3], t.done ? '—' : esc(D.stages[t.dept]).replace('القسم ', '').replace('قسم ', ''))}${eng ? td('المهندس', t.done || t.dept === 'review' ? '—' : esc(t.engineer || 'لا يوجد')) : ''}${td('حالة المعاملة', tag(t))}${td('المدة في القسم', t.done ? '—' : stay(t), t.late ? 'bad' : '')}<td class="act"><button data-open="${esc(t.number)}">${ic('eye')}عرض</button></td></tr>`).join('')}</tbody></table>` : '<p class="mute">لا توجد معاملات.</p>';
+};
+const hits = () => D.tx.filter(t => (!F.dept || (!t.done && t.dept === F.dept)) && (!F.state || (F.state === 'late' ? t.late : F.state === 'done' ? t.done : !t.done && !t.late)) && (!F.q || (t.number + ' ' + t.client + ' ' + (t.phone || '')).includes(F.q)));
+const steps = (t, v) => `<ol class="steps"><li class="ok"><b>الاستقبال وتسجيل الطلب</b><small>${v.by ? esc(v.by) + ' — ' : ''}${at(v.created)}</small></li>${v.steps.map(s => `<li class="${s.end ? 'ok' : 'now'}"><b>${esc(s.dept)}</b><small>${s.engineer ? `وصلت إلى ${esc(s.engineer)}: ` : 'وصلت: '}${at(s.start)}</small>${s.seen ? `<small>استلمها وفتحها: ${at(s.seen)}</small>` : ''}<small>${s.end ? `${s.back ? 'أُرجعت' : 'سُلّمت'}${s.to ? ` إلى ${esc(s.to)}` : ''}${s.by ? `، بواسطة ${esc(s.by)}` : ''}: ${at(s.end)}` : 'قيد العمل'}</small>${s.reason ? `<span class="bad">سبب الإرجاع: ${esc(s.reason)}</span><br>` : ''}${s.late ? `<span class="bad">تأخير ${days(s.late)}</span>` : ''}</li>`).join('')}<li class="${t.done ? 'ok' : ''}"><b>${t.done ? 'تم التسليم للعميل' : 'التسليم للعميل'}</b></li></ol>`;
+function donut() {
+  const open = D.tx.filter(t => !t.done), n = Object.keys(D.stages).map(k => [k, open.filter(t => t.dept === k).length]), R = 70, C = 2 * Math.PI * R; let at = 0;
+  const arcs = n.filter(x => x[1]).map(([k, v]) => { const len = C * v / open.length, gap = v < open.length ? 3 : 0, s = `<circle cx="90" cy="90" r="${R}" fill="none" stroke="${COLOR[k]}" stroke-width="30" stroke-dasharray="${len - gap} ${C - len + gap}" stroke-dashoffset="${-at}" transform="rotate(-90 90 90)"><title>${esc(D.stages[k])}: ${v}</title></circle>`; at += len; return s; }).join('');
+  return `<div class="donut"><svg viewBox="0 0 180 180" role="img" aria-label="توزيع المعاملات الجارية على الأقسام">${arcs || `<circle cx="90" cy="90" r="${R}" fill="none" stroke="#ebe7f1" stroke-width="30"/>`}<text x="90" y="92" text-anchor="middle" font-size="32" font-weight="700" fill="#1f1730">${open.length}</text><text x="90" y="113" text-anchor="middle" font-size="14" fill="#665f73">معاملة جارية</text></svg><ul>${n.map(([k, v]) => `<li><i style="background:${COLOR[k]}"></i>${esc(D.stages[k])}<b>${v}</b></li>`).join('')}</ul></div>`;
+}
+const engineers = () => D.staff.filter(s => s.role in D.depts && (s.active || s.total));
+
+const VIEW = {
+  home() {
+    const open = D.tx.filter(t => !t.done), late = open.filter(t => t.late), wait = open.filter(t => t.dept === 'review').length, k = (c, s, n, l, i) => `<button class="${c}" data-state="${s}"><span><b>${n}</b><span>${l}</span></span><i>${ic(i)}</i></button>`;
+    return `${ERR}${wait ? `<div class="card row" style="margin-bottom:16px"><b>تنتظر مراجعتك النهائية: ${wait}</b><button class="go" id="rev">عرض</button></div>` : ''}<div class="kpi">${k('k1', '', D.tx.length, 'إجمالي المعاملات', 'layers')}${k('k3', 'done', D.tx.length - open.length, 'مكتملة', 'check')}${k('k2', 'work', open.length - late.length, 'قيد العمل', 'clock')}${k('k4', 'late', late.length, 'معاملات متأخرة', 'warn')}</div>
+      <div class="board"><div class="col"><section class="card"><div class="head"><h2>المعاملات الحالية</h2><button data-state="">عرض الكل</button></div>${table(D.tx.slice(0, 6))}</section>
+      <div class="pair"><section class="card"><h2>توزيع المعاملات على الأقسام</h2>${donut()}</section><section class="card"><h2>أداء المهندسين <small class="mute">(آخر 30 يوماً)</small></h2>${engineers().filter(s => s.active).map(s => `<div class="perf"><span>${esc(s.name)}<small>${esc(D.depts[s.role])}${s.late ? ` — <span class="bad">${s.late} متأخرة</span>` : ''}</small></span><div><i style="width:${s.rate || 0}%"></i></div><b>${s.rate == null ? '—' : s.rate + '%'}</b></div>`).join('') || '<p class="mute">أضف المهندسين من صفحة «المهندسون».</p>'}<small class="mute">النسبة: ما أنجزه المهندس من المعاملات التي عنده.</small></section></div></div>
+      <section class="card"><h2>حالة معاملة العميل</h2><form id="s"><label>رقم المعاملة<input id="snum" name="number" inputmode="numeric" autocomplete="off" dir="ltr" required></label><button class="go wide">بحث</button>${ERR}</form><div id="sr"></div></section></div>`;
+  },
+  tx() {
+    const o = (v, l, on) => `<option value="${v}" ${on === v ? 'selected' : ''}>${esc(l)}</option>`;
+    const n = D.tx.filter(t => t.fresh).length;
+    return `${ERR}${n ? `<div class="card new" style="margin-bottom:16px" role="status"><b>وصلت إلى قسمك معاملات جديدة: ${n}</b></div>` : ''}<section class="card">${D.me.role in D.depts ? '' : `<div class="two"><label>بحث<input id="q" type="search" value="${esc(F.q)}" placeholder="الرقم أو الاسم أو الجوال" autocomplete="off"></label><label>القسم<select id="fd">${o('', 'كل الأقسام', F.dept)}${Object.entries(D.stages).map(([k, l]) => o(k, l, F.dept)).join('')}</select></label><label>الحالة<select id="fs">${[['', 'كل الحالات'], ['work', 'قيد العمل'], ['late', 'متأخرة'], ['done', 'مكتملة']].map(([k, l]) => o(k, l, F.state)).join('')}</select></label></div>`}<div id="l">${table(hits())}</div></section>`;
+  },
+  add: () => `<section class="card"><form id="f" autocomplete="off"><div class="two"><label>اسم العميل<input id="client" name="client" list="names" required></label><label>رقم الجوال<input id="cphone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" required></label><label>نوع المشروع<input id="type" name="type" list="types" placeholder="مثل: فيلا سكنية" required></label></div><fieldset class="cks"><legend>الأقسام المطلوبة (تبدأ المعاملة من أول قسم)</legend>${Object.entries(D.depts).map(([k, l]) => `<label><input type="checkbox" name="dept" value="${k}">${esc(l)}</label>`).join('')}</fieldset><label class="up" style="margin-bottom:14px"><span id="upn">الملفات والمرفقات (اختياري)</span><input type="file" id="upa" multiple></label><datalist id="names">${[...new Set(D.tx.map(t => t.client))].map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="types">${['فيلا سكنية', 'عمارة سكنية', 'مبنى تجاري', 'مستودع'].map(n => `<option value="${n}">`).join('')}</datalist><button class="go wide">حفظ المعاملة</button>${ERR}<p class="mute" id="pg" role="status"></p></form></section>`,
+  clients() {
+    const by = {}; D.tx.forEach(t => { (by[t.phone + '|' + t.client] = by[t.phone + '|' + t.client] || []).push(t); });
+    return `${ERR}<section class="card"><table class="stack"><thead><tr><th>اسم العميل</th><th>الجوال</th><th>عدد المعاملات</th><th></th></tr></thead><tbody>${Object.values(by).map(a => `<tr>${td('اسم العميل', `<b>${esc(a[0].client)}</b>`)}${td('الجوال', `<bdi dir="ltr">${esc(a[0].phone)}</bdi>`)}${td('عدد المعاملات', a.length)}<td class="act"><button data-client="${esc(a[0].phone)}">${ic('eye')}معاملاته</button></td></tr>`).join('')}</tbody></table>${D.tx.length ? '' : '<p class="mute">يظهر العملاء هنا بعد إضافة أول معاملة.</p>'}</section>`;
+  },
+  reports: () => `<section class="card"><h2>تأخير المهندسين</h2><table class="stack"><thead><tr><th>المهندس</th><th>القسم</th><th>عنده الآن</th><th>متأخرة</th><th>أطول تأخير الآن</th><th>مجموع التأخير</th></tr></thead><tbody>${engineers().sort((a, b) => b.worst - a.worst || b.total - a.total).map(s => `<tr>${td('المهندس', `<b>${esc(s.name)}</b>`)}${td('القسم', esc(D.depts[s.role]))}${td('عنده الآن', s.open)}${td('متأخرة', s.late, s.late ? 'bad' : '')}${td('أطول تأخير الآن', s.worst ? days(s.worst) : '—', s.worst ? 'bad' : '')}${td('مجموع التأخير', s.total ? days(s.total) : '—')}</tr>`).join('')}</tbody></table></section><section class="card"><h2>أعمال المهندسين</h2>${D.work.length ? `<table class="stack"><thead><tr>${['المهندس', 'المعاملة', 'القسم', 'بداية العمل', 'نهاية العمل', 'المدة', 'التأخير'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${D.work.map(w => `<tr>${td('المهندس', `<b>${esc(w.engineer || 'لا يوجد')}</b>`)}${td('المعاملة', `<span class="no">${esc(w.number)}</span>`)}${td('القسم', esc(w.dept))}${td('بداية العمل', day(w.start))}${td('نهاية العمل', w.end ? day(w.end) : 'قيد العمل')}${td('المدة', stay({since: w.start}, w.end))}${td('التأخير', w.late ? days(w.late) : '—', w.late ? 'bad' : '')}</tr>`).join('')}</tbody></table>` : '<p class="mute">لا توجد أعمال بعد.</p>'}</section>`,
+  staff: () => `${ERR}<section class="card"><table class="stack"><thead><tr><th>الاسم</th><th>القسم</th><th>الجوال</th><th></th></tr></thead><tbody>${D.staff.map(s => `<tr>${td('الاسم', `<b>${esc(s.name)}</b>${s.active ? '' : ' (موقوف)'}`)}${td('القسم', esc(D.roles[s.role]))}${td('الجوال', `<bdi dir="ltr">${esc(s.phone)}</bdi>`)}<td class="act"><div class="row">${s.self ? '' : `<button data-pin="${s.id}">رمز جديد</button><button data-act="${s.id}" data-on="${s.active ? 0 : 1}">${s.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></td></tr>`).join('')}</tbody></table></section>
+    <section class="card"><h2>إضافة موظف</h2><form id="new" autocomplete="off"><div class="two"><label>الاسم<input id="sname" name="name" required></label><label>رقم الجوال<input id="sphone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" required></label><label>القسم<select id="srole" name="role" required><option value="">اختر</option>${Object.entries(D.roles).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label></div><button class="go">إضافة</button>${ERR}</form></section>`,
+  set: () => `<section class="card"><h2>المدة المسموحة لكل قسم (بالأيام)</h2><p class="mute">بعد هذه المدة تُحسب المعاملة متأخرة.</p><form id="days"><div class="two">${Object.entries(D.depts).map(([k, l]) => `<label>${esc(l)}<input id="d-${k}" name="${k}" inputmode="numeric" value="${D.days[k]}" required></label>`).join('')}</div><button class="go">حفظ</button>${ERR}</form></section>`
+};
+const pin = (name, p) => { shown = `<div class="card new" style="margin-bottom:16px"><p>رمز دخول ${esc(name)} (يظهر مرة واحدة):</p><b class="no">${esc(p)}</b></div>`; };
+const BIND = {
+  home() {
+    if ($('#rev')) $('#rev').onclick = () => go('tx', {dept: 'review'});
+    $$('[data-state]').forEach(b => b.onclick = () => go('tx', {state: b.dataset.state}));
+    const show = async no => { const t = D.tx.find(x => x.number === no); if (!t) throw new Error('لا توجد معاملة بهذا الرقم'); const r = await call('view', {number: no}); look = no; if ($('#sr')) $('#sr').innerHTML = `<p style="margin:16px 0 0"><span class="no">${esc(no)}</span> — ${esc(t.client)}</p>${steps(t, r)}`; };
+    form('#s', a => show(a.number.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).trim()));
+    const first = D.tx.find(t => t.number === look) || D.tx[0]; if (first) show(first.number).catch(() => {});
+  },
+  tx() {
+    const up = () => { F = {q: $('#q').value.trim(), dept: $('#fd').value, state: $('#fs').value}; $('#l').innerHTML = table(hits()); openers(); };
+    if ($('#q')) { $('#q').oninput = up; $('#fd').onchange = $('#fs').onchange = up; }
+  },
+  add() {
+    $('#upa').onchange = e => { const n = e.target.files.length; $('#upn').textContent = n ? `المرفقات المختارة: ${n}` : 'الملفات والمرفقات (اختياري)'; };
+    $('#client').onchange = e => { const t = D.tx.find(x => x.client === e.target.value); if (t && !$('#cphone').value) $('#cphone').value = t.phone; };
+    form('#f', async a => { const r = await call('add', {...a, depts: [...$$('#f [name=dept]:checked')].map(x => x.value)}), bad = await send(r.number, $('#upa').files, 1); shown = `<div class="card new" style="margin-bottom:16px"><p>سُجلت المعاملة. أعطِ العميل هذا الرقم ليتابعها:</p><b class="no">${esc(r.number)}</b>${bad ? `<p class="bad">لم تُرفع كل المرفقات: ${esc(bad)}. أكمل رفعها من المعاملة نفسها.</p>` : ''}</div>`; tab = 'tx'; F = {dept: '', state: '', q: ''}; await load(); scrollTo(0, 0); });
+  },
+  clients() { $$('[data-client]').forEach(b => b.onclick = () => go('tx', {q: b.dataset.client})); },
+  staff() {
+    const up = async () => { await load(); scrollTo(0, 0); };
+    form('#new', async a => { const r = await call('staffAdd', a); pin(a.name, r.pin); await up(); });
+    $$('[data-pin]').forEach(b => b.onclick = () => work($('main'), async () => { const s = D.staff.find(x => x.id === +b.dataset.pin); pin(s.name, (await call('staffPin', {id: s.id})).pin); await up(); }));
+    $$('[data-act]').forEach(b => b.onclick = () => work($('main'), async () => { await call('staffActive', {id: +b.dataset.act, active: b.dataset.on === '1'}); await load(); }));
+  },
+  set() { form('#days', async a => { for (const k of Object.keys(a)) if (+a[k] !== D.days[k]) await call('days', {dept: k, days: a[k]}); shown = '<div class="card" style="margin-bottom:16px" role="status">تم الحفظ. تطبق المدد على المعاملات التي تصل القسم من الآن.</div>'; await load(); }); }
+};
+
+/* one transaction */
+const KIND = {pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg'}, kind = n => KIND[n.split('.').pop().toLowerCase()];
+const size = n => n < 1e6 ? Math.ceil(n / 1024) + ' ك.ب' : (n / 1048576).toFixed(1) + ' م.ب';
+async function fetchFile(id, name, show) {
+  const w = show ? window.open('', '_blank') : null;      // opened by the press itself, or the browser blocks it
+  try {
+    const f = await call('download', {id}), url = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], {type: show ? kind(name) : 'application/octet-stream'}));
+    if (w) w.location = url; else { const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
+  } catch (e) { if (w) w.close(); throw e; }
+}
+const read = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.onerror = () => no(new Error('تعذر قراءة الملف')); r.readAsDataURL(f); });
+// Uploads one after the other; answers what went wrong, '' when all arrived.
+async function send(no, files, desk) {
+  const l = [...files], big = l.find(f => f.size > 20 * 1048576);
+  if (big) return `«${big.name}» أكبر من 20 ميجابايت`;
+  try { for (const [i, f] of l.entries()) { if ($('#pg')) $('#pg').textContent = `جارٍ رفع ${i + 1} من ${l.length}: ${f.name}`; await call('upload', {number: no, name: f.name, data: await read(f), desk}); } } catch (x) { return x.message; }
+  return '';
+}
+async function open(no) {
+  const t = D.tx.find(x => x.number === no), me = D.me.role, eng = me in D.depts, fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : '', d = $('#d');
+  d.innerHTML = `<div class="head"><h2><span class="no">${esc(no)}</span> — ${esc(t.client)}</h2><button data-x>إغلاق</button></div>${tag(t)}
+    <dl>${fact('نوع المشروع', esc(t.type))}${fact('تاريخ الاستلام', day(t.created))}${fact('القسم الحالي', t.done ? '' : esc(D.stages[t.dept]))}${fact('المهندس المسؤول', t.done ? '' : esc(t.engineer))}${fact('المدة في القسم', t.done ? '' : stay(t))}${fact('جوال العميل', t.phone ? `<bdi dir="ltr">${esc(t.phone)}</bdi>` : '')}${fact('آخر تحديث', day(t.updated))}</dl><div id="vw"><p class="mute">جارٍ الفتح…</p>${ERR}</div>`;
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.onclose = () => { if (t.fresh) load().catch(() => {}); };
+  if (!d.open) d.showModal();
+  const over = async (action, a) => { await call(action, {number: no, from: t.dept, ...a}); d.onclose = null; d.close(); await load(); };
+  await work($('#vw'), async () => {
+    const v = await call('view', {number: no}), act = !t.done && me !== 'reception', last = v.next[0], label = k => D.stages[k] || 'مرفقات العميل';
+    const group = k => { const l = v.files.filter(f => f.dept === k); return l.length ? `<h3>${esc(label(k))}</h3>${l.map(f => `<div class="file"><span>${esc(f.name)}<small>${esc(f.by)} — ${at(f.at)} — ${size(f.size)}</small></span>${kind(f.name) ? `<button data-file="${f.id}" data-show="1">فتح</button>` : ''}<button data-file="${f.id}">تنزيل</button></div>`).join('')}` : ''; };
+    $('#vw').innerHTML = `${v.back ? `<p class="noteb red"><b>أُرجعت من ${esc(D.stages[v.back.dept])}</b>${esc(v.back.reason)}</p>` : ''}
+    <div class="part" id="fl"><h2>ملفات المعاملة</h2>${['reception', ...Object.keys(D.stages)].map(group).join('') || '<p class="mute">لا توجد ملفات بعد.</p>'}${t.done ? '' : `<label class="up" style="margin-top:12px">${act ? 'رفع ملفات العمل' : 'رفع مرفقات العميل'}<input type="file" id="upl" multiple></label>`}${ERR}<p class="mute" id="pg" role="status"></p></div>
+    ${act ? `<form id="mv" class="part">${v.next.length > 1 ? `<label>القسم التالي<select id="to" name="to">${v.next.map(k => `<option value="${k}">${esc(D.stages[k])}</option>`).join('')}</select></label>` : `<input type="hidden" name="to" value="${last}">${D.stages[last] ? `<p>القسم التالي: <b>${esc(D.stages[last])}</b></p>` : ''}`}<button class="go wide">${last === 'done' ? 'اعتماد وتسليم للعميل' : 'إنهاء وإرسال للقسم التالي'}</button>${ERR}</form>
+    ${v.prev ? `<details class="part"><summary>إرجاع إلى ${esc(D.stages[v.prev])}</summary><form id="bk"><label>سبب الإرجاع<textarea id="why" name="reason" rows="2" maxlength="600" required></textarea></label><button>إرجاع المعاملة</button>${ERR}</form></details>` : ''}` : ''}
+    ${t.done && eng ? '' : `<form id="nt" class="part"><label>ملاحظات ونواقص (يراها العميل)<textarea id="note" name="text" rows="3" maxlength="600">${esc(t.note)}</textarea></label><button>حفظ الملاحظة</button>${ERR}</form>`}
+    ${v.steps ? `<div class="part"><h2>سجل انتقال المعاملة</h2>${steps(t, v)}</div>` : ''}`;
+    $$('[data-file]').forEach(b => b.onclick = () => work($('#fl'), () => fetchFile(+b.dataset.file, v.files.find(f => f.id === +b.dataset.file).name, b.dataset.show)));
+    if ($('#upl')) $('#upl').onchange = e => work(d, async () => {
+      const bad = await send(no, e.target.files, act ? 0 : 1);
+      if (!D) return;
+      await open(no); if (bad) $('#fl .err').textContent = bad;
+    });
+    form('#mv', a => over('move', a));
+    form('#bk', a => over('back', a));
+    form('#nt', async a => { await call('note', {number: no, text: a.text}); d.onclose = null; d.close(); await load(); });
+  });
+}
+// Lists refresh by themselves every minute, never while someone is typing or has a transaction open.
+setInterval(() => { if (D && ['home', 'tx'].includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName)) load().catch(() => {}); }, 60000);
+window.openAs = async t => { keep(t); start(); if ($('#d').open) $('#d').close(); if (t) await load(); else client(); };
+T ? load().catch(client) : client();
+})();
+</script>
+</body>
+</html>
