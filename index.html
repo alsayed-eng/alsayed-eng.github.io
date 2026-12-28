@@ -109,7 +109,7 @@ function login() {
 const start = () => { tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
 
 /* staff frame */
-const MENU = {manager: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'tx', 'clients', 'reports', 'staff'], reception: ['tx', 'add', 'clients']};
+const MENU = {manager: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients']};
 const TAB = {home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
 async function load() { const n = ++seq, d = await call('home'); if (n === seq) { D = d; draw(); } }
 // An action brings the new lists back with its answer.
@@ -122,7 +122,7 @@ function draw() {
   document.body.classList.remove('nav'); drawn = JSON.stringify(D);
   $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
     <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? CO : tab === 'tx' && D.depts[m] ? esc(D.depts[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.depts[m] || {manager: 'المدير', overseer: 'المشرف العام', reception: 'الاستقبال'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
-    <main>${shown}${VIEW[tab]()}</main></div></div>`;
+    <main>${shown}${m === 'overseer' && ['add', 'set'].includes(tab) ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
   shown = '';
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
