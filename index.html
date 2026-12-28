@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>متابعة المعاملات</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
@@ -74,8 +75,8 @@ const day = t => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {t
 const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? n + ' أيام' : n + ' يوماً';
 const at = t => day(t) + '، ' + new Date(t).toLocaleTimeString('ar-SA-u-nu-latn', {timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit'});
 const stay = (t, end) => { const n = Math.floor(((end || Date.now()) - t.since) / 864e5); return n < 1 ? 'أقل من يوم' : days(n); };
-const COLOR = {arch: '#5a3a9c', str: '#b87a1e', survey: '#3b82d6', elec: '#c2416b', mech: '#12a08a', dev: '#9a4fc4', safety: '#6b8e23', sup: '#2f6fa8', review: '#8a8494'};
-let T = '', D = null, tab = '', F = {dept: '', state: '', q: ''}, shown = '', look = '';      // shown: a new number or PIN, displayed once; look: number in the side panel
+const COLOR = {arch: '#5a3a9c', str: '#b87a1e', survey: '#3b82d6', elec: '#c2416b', mech: '#12a08a', dev: '#9a4fc4', safety: '#6b8e23', sup: '#2f6fa8', finance: '#a8552a', review: '#8a8494'};
+let T = '', D = null, tab = '', F = {dept: '', state: '', q: ''}, shown = '', look = '', seq = 0, drawn = '';      // shown: a new number or PIN, displayed once; look: number in the side panel
 const keep = t => { T = t; try { t ? sessionStorage.setItem('mt', t) : sessionStorage.removeItem('mt'); } catch (e) {} };
 try { T = sessionStorage.getItem('mt') || ''; } catch (e) {}
 const call = (action, args) => (window.DEMO ? window.DEMO(action, T, args) : window.API ? fetch(window.API, {method: 'POST', credentials: 'omit', body: JSON.stringify({action, token: T, args: args || {}})}).then(r => r.json()).catch(() => { throw new Error('تعذر الاتصال. حاول مرة أخرى.'); }) : new Promise((ok, no) => google.script.run.withSuccessHandler(x => ok(JSON.parse(x))).withFailureHandler(() => no(new Error('تعذر الاتصال. حاول مرة أخرى.'))).api(action, T, args || {})))
@@ -102,20 +103,25 @@ function client() {
 }
 function login() {
   solo(`<div class="card"><h1>دخول الموظفين</h1><form id="f"><label>رقم الجوال<input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="username" dir="ltr" required></label><label>الرمز<input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" dir="ltr" required></label><button class="go wide">دخول</button>${ERR}</form></div>`, '<button id="back">صفحة العميل</button>');
-  form('#f', async a => { keep((await call('login', a)).token); start(); await load(); });
+  form('#f', async a => { const r = await call('login', {...a, home: 1}); keep(r.r.token); start(); seq++; D = r.home; draw(); });
   $('#back').onclick = client;
 }
 const start = () => { tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
 
 /* staff frame */
-const MENU = {manager: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients']};
+const MENU = {manager: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'tx', 'clients', 'reports', 'staff'], reception: ['tx', 'add', 'clients']};
 const TAB = {home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
-async function load() { D = await call('home'); draw(); }
+async function load() { const n = ++seq, d = await call('home'); if (n === seq) { D = d; draw(); } }
+// An action brings the new lists back with its answer.
+const run = async (action, args) => { const r = await call(action, {...args, home: 1}); seq++; D = r.home; return r.r; };
+// Refresh behind the page: drawn only when something changed, never while someone is typing or has a transaction open.
+const idle = () => ['home', 'tx', 'clients', 'reports'].includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName);
+const quiet = () => { const n = ++seq; return call('home').then(d => { if (n !== seq || !D) return; D = d; if (JSON.stringify(d) !== drawn && idle()) draw(); }).catch(() => {}); };
 function draw() {
   const m = D.me.role, menu = MENU[m] || ['tx'], eng = m in D.depts, late = D.tx.filter(t => eng ? t.fresh : t.late).length, bell = eng ? 'المعاملات الجديدة' : 'المعاملات المتأخرة'; tab = menu.includes(tab) ? tab : menu[0];
-  document.body.classList.remove('nav');
+  document.body.classList.remove('nav'); drawn = JSON.stringify(D);
   $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
-    <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? 'نظام متابعة معاملات المكتب الهندسي' : tab === 'tx' && D.depts[m] ? esc(D.depts[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.depts[m] || {manager: 'المدير', reception: 'الاستقبال'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
+    <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? 'نظام متابعة معاملات المكتب الهندسي' : tab === 'tx' && D.depts[m] ? esc(D.depts[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.depts[m] || {manager: 'المدير', overseer: 'المشرف العام', reception: 'الاستقبال'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
     <main>${shown}${VIEW[tab]()}</main></div></div>`;
   shown = '';
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
@@ -124,7 +130,7 @@ function draw() {
   $('#out').onclick = async () => { try { await call('logout'); } catch (e) {} keep(''); D = null; client(); };
   (BIND[tab] || (() => {}))(); openers();
 }
-const go = (k, f) => { tab = k; F = {dept: '', state: '', q: '', ...f}; work($('.top'), load); scrollTo(0, 0); };
+const go = (k, f) => { tab = k; F = {dept: '', state: '', q: '', ...f}; draw(); quiet(); scrollTo(0, 0); };
 const openers = () => $$('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
 
 /* pieces */
@@ -134,7 +140,9 @@ const table = rows => {
   const eng = D.me.role !== 'reception', H = ['رقم المعاملة', 'اسم العميل', 'نوع المشروع', 'القسم الحالي', ...(eng ? ['المهندس'] : []), 'حالة المعاملة', 'المدة في القسم', ''];
   return rows.length ? `<table class="stack"><thead><tr>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(t => `<tr>${td(H[0], `<span class="no">${esc(t.number)}</span>`)}${td(H[1], esc(t.client))}${td(H[2], esc(t.type))}${td(H[3], t.done ? '—' : esc(D.stages[t.dept]).replace('القسم ', '').replace('قسم ', ''))}${eng ? td('المهندس', t.done || t.dept === 'review' ? '—' : esc(t.engineer || 'لا يوجد')) : ''}${td('حالة المعاملة', tag(t))}${td('المدة في القسم', t.done ? '—' : stay(t), t.late ? 'bad' : '')}<td class="act"><button data-open="${esc(t.number)}">${ic('eye')}عرض</button></td></tr>`).join('')}</tbody></table>` : '<p class="mute">لا توجد معاملات.</p>';
 };
-const hits = () => D.tx.filter(t => (!F.dept || (!t.done && t.dept === F.dept)) && (!F.state || (F.state === 'late' ? t.late : F.state === 'done' ? t.done : !t.done && !t.late)) && (!F.q || (t.number + ' ' + t.client + ' ' + (t.phone || '')).includes(F.q)));
+// Arabic digits, +966 and spaces inside a number are all understood.
+const plain = q => { const s = q.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).trim(); return /^[+\d\s-]+$/.test(s) ? s.replace(/\D/g, '').replace(/^00966|^966(?=5)/, '0') : s; };
+const hits = () => D.tx.filter(t => (!F.dept || (!t.done && t.dept === F.dept)) && (!F.state || (F.state === 'late' ? t.late : F.state === 'done' ? t.done : !t.done && !t.late)) && (!F.q || (t.number + ' ' + t.client + ' ' + (t.phone || '')).includes(plain(F.q))));
 const steps = (t, v) => `<ol class="steps"><li class="ok"><b>الاستقبال وتسجيل الطلب</b><small>${v.by ? esc(v.by) + ' — ' : ''}${at(v.created)}</small></li>${v.steps.map(s => `<li class="${s.end ? 'ok' : 'now'}"><b>${esc(s.dept)}</b><small>${s.engineer ? `وصلت إلى ${esc(s.engineer)}: ` : 'وصلت: '}${at(s.start)}</small>${s.seen ? `<small>استلمها وفتحها: ${at(s.seen)}</small>` : ''}<small>${s.end ? `${s.back ? 'أُرجعت' : 'سُلّمت'}${s.to ? ` إلى ${esc(s.to)}` : ''}${s.by ? `، بواسطة ${esc(s.by)}` : ''}: ${at(s.end)}` : 'قيد العمل'}</small>${s.reason ? `<span class="bad">سبب الإرجاع: ${esc(s.reason)}</span><br>` : ''}${s.late ? `<span class="bad">تأخير ${days(s.late)}</span>` : ''}</li>`).join('')}<li class="${t.done ? 'ok' : ''}"><b>${t.done ? 'تم التسليم للعميل' : 'التسليم للعميل'}</b></li></ol>`;
 function donut() {
   const open = D.tx.filter(t => !t.done), n = Object.keys(D.stages).map(k => [k, open.filter(t => t.dept === k).length]), R = 70, C = 2 * Math.PI * R; let at = 0;
@@ -146,15 +154,15 @@ const engineers = () => D.staff.filter(s => s.role in D.depts && (s.active || s.
 const VIEW = {
   home() {
     const open = D.tx.filter(t => !t.done), late = open.filter(t => t.late), wait = open.filter(t => t.dept === 'review').length, k = (c, s, n, l, i) => `<button class="${c}" data-state="${s}"><span><b>${n}</b><span>${l}</span></span><i>${ic(i)}</i></button>`;
-    return `${ERR}${wait ? `<div class="card row" style="margin-bottom:16px"><b>تنتظر مراجعتك النهائية: ${wait}</b><button class="go" id="rev">عرض</button></div>` : ''}<div class="kpi">${k('k1', '', D.tx.length, 'إجمالي المعاملات', 'layers')}${k('k3', 'done', D.tx.length - open.length, 'مكتملة', 'check')}${k('k2', 'work', open.length - late.length, 'قيد العمل', 'clock')}${k('k4', 'late', late.length, 'معاملات متأخرة', 'warn')}</div>
+    return `${ERR}${wait ? `<div class="card row" style="margin-bottom:16px"><b>${D.me.role === 'manager' ? 'تنتظر مراجعتك النهائية' : 'تنتظر المراجعة النهائية'}: ${wait}</b><button class="go" id="rev">عرض</button></div>` : ''}<div class="kpi">${k('k1', '', D.tx.length, 'إجمالي المعاملات', 'layers')}${k('k3', 'done', D.tx.length - open.length, 'مكتملة', 'check')}${k('k2', 'work', open.length - late.length, 'قيد العمل', 'clock')}${k('k4', 'late', late.length, 'معاملات متأخرة', 'warn')}</div>
       <div class="board"><div class="col"><section class="card"><div class="head"><h2>المعاملات الحالية</h2><button data-state="">عرض الكل</button></div>${table(D.tx.slice(0, 6))}</section>
       <div class="pair"><section class="card"><h2>توزيع المعاملات على الأقسام</h2>${donut()}</section><section class="card"><h2>أداء المهندسين <small class="mute">(آخر 30 يوماً)</small></h2>${engineers().filter(s => s.active).map(s => `<div class="perf"><span>${esc(s.name)}<small>${esc(D.depts[s.role])}${s.late ? ` — <span class="bad">${s.late} متأخرة</span>` : ''}</small></span><div><i style="width:${s.rate || 0}%"></i></div><b>${s.rate == null ? '—' : s.rate + '%'}</b></div>`).join('') || '<p class="mute">أضف المهندسين من صفحة «المهندسون».</p>'}<small class="mute">النسبة: ما أنجزه المهندس من المعاملات التي عنده.</small></section></div></div>
-      <section class="card"><h2>حالة معاملة العميل</h2><form id="s"><label>رقم المعاملة<input id="snum" name="number" inputmode="numeric" autocomplete="off" dir="ltr" required></label><button class="go wide">بحث</button>${ERR}</form><div id="sr"></div></section></div>`;
+      <section class="card"><h2>حالة معاملة العميل</h2><form id="s"><label>رقم الجوال أو رقم المعاملة<input id="snum" name="number" inputmode="numeric" autocomplete="off" dir="ltr" required></label><button class="go wide">بحث</button>${ERR}</form><div id="sr"></div></section></div>`;
   },
   tx() {
     const o = (v, l, on) => `<option value="${v}" ${on === v ? 'selected' : ''}>${esc(l)}</option>`;
     const n = D.tx.filter(t => t.fresh).length;
-    return `${ERR}${n ? `<div class="card new" style="margin-bottom:16px" role="status"><b>وصلت إلى قسمك معاملات جديدة: ${n}</b></div>` : ''}<section class="card">${D.me.role in D.depts ? '' : `<div class="two"><label>بحث<input id="q" type="search" value="${esc(F.q)}" placeholder="الرقم أو الاسم أو الجوال" autocomplete="off"></label><label>القسم<select id="fd">${o('', 'كل الأقسام', F.dept)}${Object.entries(D.stages).map(([k, l]) => o(k, l, F.dept)).join('')}</select></label><label>الحالة<select id="fs">${[['', 'كل الحالات'], ['work', 'قيد العمل'], ['late', 'متأخرة'], ['done', 'مكتملة']].map(([k, l]) => o(k, l, F.state)).join('')}</select></label></div>`}<div id="l">${table(hits())}</div></section>`;
+    return `${ERR}${n ? `<div class="card new" style="margin-bottom:16px" role="status"><b>وصلت إلى قسمك معاملات جديدة: ${n}</b></div>` : ''}<section class="card">${D.me.role in D.depts ? '' : `<div class="two"><label>استفسار برقم الجوال أو المعاملة أو الاسم<input id="q" type="search" value="${esc(F.q)}" placeholder="الرقم أو الاسم أو الجوال" autocomplete="off"></label><label>القسم<select id="fd">${o('', 'كل الأقسام', F.dept)}${Object.entries(D.stages).map(([k, l]) => o(k, l, F.dept)).join('')}</select></label><label>الحالة<select id="fs">${[['', 'كل الحالات'], ['work', 'قيد العمل'], ['late', 'متأخرة'], ['done', 'مكتملة']].map(([k, l]) => o(k, l, F.state)).join('')}</select></label></div>`}<div id="l">${table(hits())}</div></section>${D.me.role in D.depts ? `<section class="card"><h2>استفسار عن معاملة</h2><form id="ask"><label>رقم الجوال أو رقم المعاملة<input id="anum" name="number" type="tel" inputmode="tel" autocomplete="off" dir="ltr" required></label><button class="go">بحث</button>${ERR}</form><div id="ar" aria-live="polite"></div></section>${D.sent.length ? `<section class="card"><h2>أرسلها قسمك ويمكن استرجاعها</h2><table class="stack"><thead><tr><th>رقم المعاملة</th><th>اسم العميل</th><th>القسم الحالي</th><th></th></tr></thead><tbody>${D.sent.map(t => `<tr>${td('رقم المعاملة', `<span class="no">${esc(t.number)}</span>`)}${td('اسم العميل', esc(t.client))}${td('القسم الحالي', esc(D.stages[t.dept]))}<td class="act"><button data-recall="${esc(t.number)}">استرجاع</button></td></tr>`).join('')}</tbody></table></section>` : ''}` : ''}`;
   },
   add: () => `<section class="card"><form id="f" autocomplete="off"><div class="two"><label>اسم العميل<input id="client" name="client" list="names" required></label><label>رقم الجوال<input id="cphone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" required></label><label>نوع المشروع<input id="type" name="type" list="types" placeholder="مثل: فيلا سكنية" required></label></div><fieldset class="cks"><legend>الأقسام المطلوبة (تبدأ المعاملة من أول قسم)</legend>${Object.entries(D.depts).map(([k, l]) => `<label><input type="checkbox" name="dept" value="${k}">${esc(l)}</label>`).join('')}</fieldset><label class="up" style="margin-bottom:14px"><span id="upn">الملفات والمرفقات (اختياري)</span><input type="file" id="upa" multiple></label><datalist id="names">${[...new Set(D.tx.map(t => t.client))].map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="types">${['فيلا سكنية', 'عمارة سكنية', 'مبنى تجاري', 'مستودع', 'إشراف', 'تجزئة ودمج', 'قرار مساحي', 'رخصة بناء', 'ورش', 'حدائق', 'طرق', 'تصميم داخلي', 'إصدار رخصة سلامة مهنية', 'أرض خام'].map(n => `<option value="${n}">`).join('')}</datalist><button class="go wide">حفظ المعاملة</button>${ERR}<p class="mute" id="pg" role="status"></p></form></section>`,
   clients() {
@@ -162,8 +170,8 @@ const VIEW = {
     return `${ERR}<section class="card"><table class="stack"><thead><tr><th>اسم العميل</th><th>الجوال</th><th>عدد المعاملات</th><th></th></tr></thead><tbody>${Object.values(by).map(a => `<tr>${td('اسم العميل', `<b>${esc(a[0].client)}</b>`)}${td('الجوال', `<bdi dir="ltr">${esc(a[0].phone)}</bdi>`)}${td('عدد المعاملات', a.length)}<td class="act"><button data-client="${esc(a[0].phone)}">${ic('eye')}معاملاته</button></td></tr>`).join('')}</tbody></table>${D.tx.length ? '' : '<p class="mute">يظهر العملاء هنا بعد إضافة أول معاملة.</p>'}</section>`;
   },
   reports: () => `<section class="card"><h2>تأخير المهندسين</h2><table class="stack"><thead><tr><th>المهندس</th><th>القسم</th><th>عنده الآن</th><th>متأخرة</th><th>أطول تأخير الآن</th><th>مجموع التأخير</th></tr></thead><tbody>${engineers().sort((a, b) => b.worst - a.worst || b.total - a.total).map(s => `<tr>${td('المهندس', `<b>${esc(s.name)}</b>`)}${td('القسم', esc(D.depts[s.role]))}${td('عنده الآن', s.open)}${td('متأخرة', s.late, s.late ? 'bad' : '')}${td('أطول تأخير الآن', s.worst ? days(s.worst) : '—', s.worst ? 'bad' : '')}${td('مجموع التأخير', s.total ? days(s.total) : '—')}</tr>`).join('')}</tbody></table></section><section class="card"><h2>أعمال المهندسين</h2>${D.work.length ? `<table class="stack"><thead><tr>${['المهندس', 'المعاملة', 'القسم', 'بداية العمل', 'نهاية العمل', 'المدة', 'التأخير'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${D.work.map(w => `<tr>${td('المهندس', `<b>${esc(w.engineer || 'لا يوجد')}</b>`)}${td('المعاملة', `<span class="no">${esc(w.number)}</span>`)}${td('القسم', esc(w.dept))}${td('بداية العمل', day(w.start))}${td('نهاية العمل', w.end ? day(w.end) : 'قيد العمل')}${td('المدة', stay({since: w.start}, w.end))}${td('التأخير', w.late ? days(w.late) : '—', w.late ? 'bad' : '')}</tr>`).join('')}</tbody></table>` : '<p class="mute">لا توجد أعمال بعد.</p>'}</section>`,
-  staff: () => `${ERR}<section class="card"><table class="stack"><thead><tr><th>الاسم</th><th>القسم</th><th>الجوال</th><th></th></tr></thead><tbody>${D.staff.map(s => `<tr>${td('الاسم', `<b>${esc(s.name)}</b>${s.active ? '' : ' (موقوف)'}`)}${td('القسم', esc(D.roles[s.role]))}${td('الجوال', `<bdi dir="ltr">${esc(s.phone)}</bdi>`)}<td class="act"><div class="row">${s.self ? '' : `<button data-pin="${s.id}">رمز جديد</button><button data-act="${s.id}" data-on="${s.active ? 0 : 1}">${s.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></td></tr>`).join('')}</tbody></table></section>
-    <section class="card"><h2>إضافة موظف</h2><form id="new" autocomplete="off"><div class="two"><label>الاسم<input id="sname" name="name" required></label><label>رقم الجوال<input id="sphone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" required></label><label>القسم<select id="srole" name="role" required><option value="">اختر</option>${Object.entries(D.roles).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label></div><button class="go">إضافة</button>${ERR}</form></section>`,
+  staff: () => `${ERR}<section class="card"><table class="stack"><thead><tr><th>الاسم</th><th>القسم</th><th>الجوال</th><th></th></tr></thead><tbody>${D.staff.map(s => `<tr>${td('الاسم', `<b>${esc(s.name)}</b>${s.active ? '' : ' (موقوف)'}`)}${td('القسم', esc(D.roles[s.role]))}${td('الجوال', `<bdi dir="ltr">${esc(s.phone)}</bdi>`)}<td class="act"><div class="row">${s.self || D.me.role !== 'manager' ? '' : `<button data-pin="${s.id}">رمز جديد</button><button data-act="${s.id}" data-on="${s.active ? 0 : 1}">${s.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></td></tr>`).join('')}</tbody></table></section>${D.me.role !== 'manager' ? '' : `
+    <section class="card"><h2>إضافة موظف</h2><form id="new" autocomplete="off"><div class="two"><label>الاسم<input id="sname" name="name" required></label><label>رقم الجوال<input id="sphone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" required></label><label>القسم<select id="srole" name="role" required><option value="">اختر</option>${Object.entries(D.roles).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label></div><button class="go">إضافة</button>${ERR}</form></section>`}`,
   set: () => `<section class="card"><h2>المدة المسموحة لكل قسم (بالأيام)</h2><p class="mute">بعد هذه المدة تُحسب المعاملة متأخرة.</p><form id="days"><div class="two">${Object.entries(D.depts).map(([k, l]) => `<label>${esc(l)}<input id="d-${k}" name="${k}" inputmode="numeric" value="${D.days[k]}" required></label>`).join('')}</div><button class="go">حفظ</button>${ERR}</form></section>`
 };
 const pin = (name, p) => { shown = `<div class="card new" style="margin-bottom:16px"><p>رمز دخول ${esc(name)} (يظهر مرة واحدة):</p><b class="no">${esc(p)}</b></div>`; };
@@ -172,26 +180,32 @@ const BIND = {
     if ($('#rev')) $('#rev').onclick = () => go('tx', {dept: 'review'});
     $$('[data-state]').forEach(b => b.onclick = () => go('tx', {state: b.dataset.state}));
     const show = async no => { const t = D.tx.find(x => x.number === no); if (!t) throw new Error('لا توجد معاملة بهذا الرقم'); const r = await call('view', {number: no}); look = no; if ($('#sr')) $('#sr').innerHTML = `<p style="margin:16px 0 0"><span class="no">${esc(no)}</span> — ${esc(t.client)}</p>${steps(t, r)}`; };
-    form('#s', a => show(a.number.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).trim()));
+    form('#s', a => { const q = plain(a.number), l = D.tx.filter(t => t.phone === q); return l.length > 1 ? go('tx', {q}) : show(l.length ? l[0].number : q); });
     const first = D.tx.find(t => t.number === look) || D.tx[0]; if (first) show(first.number).catch(() => {});
   },
   tx() {
     const up = () => { F = {q: $('#q').value.trim(), dept: $('#fd').value, state: $('#fs').value}; $('#l').innerHTML = table(hits()); openers(); };
+    form('#ask', async a => {
+      $('#ar').innerHTML = '';
+      $('#ar').innerHTML = (await call('ask', a)).list.map(t => `<div class="part"><dl><div><dt>رقم المعاملة</dt><dd><span class="no">${esc(t.number)}</span></dd></div><div><dt>اسم العميل</dt><dd>${esc(t.client)}</dd></div><div><dt>نوع المشروع</dt><dd>${esc(t.type)}</dd></div><div><dt>الحالة</dt><dd>${t.dept ? esc(t.dept) : 'مكتملة'}</dd></div><div><dt>آخر تحديث</dt><dd>${day(t.updated)}</dd></div></dl>${t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : ''}${t.here && D.tx.some(x => x.number === t.number) ? `<button data-open="${esc(t.number)}">${ic('eye')}عرض</button>` : t.mine ? `<button data-recall="${esc(t.number)}">استرجاع</button>` : ''}</div>`).join('');
+      openers(); recalls();
+    });
+    recalls();
     if ($('#q')) { $('#q').oninput = up; $('#fd').onchange = $('#fs').onchange = up; }
   },
   add() {
     $('#upa').onchange = e => { const n = e.target.files.length; $('#upn').textContent = n ? `المرفقات المختارة: ${n}` : 'الملفات والمرفقات (اختياري)'; };
     $('#client').onchange = e => { const t = D.tx.find(x => x.client === e.target.value); if (t && !$('#cphone').value) $('#cphone').value = t.phone; };
-    form('#f', async a => { const r = await call('add', {...a, depts: [...$$('#f [name=dept]:checked')].map(x => x.value)}), bad = await send(r.number, $('#upa').files, 1); shown = `<div class="card new" style="margin-bottom:16px"><p>سُجلت المعاملة. أعطِ العميل هذا الرقم ليتابعها:</p><b class="no">${esc(r.number)}</b>${bad ? `<p class="bad">لم تُرفع كل المرفقات: ${esc(bad)}. أكمل رفعها من المعاملة نفسها.</p>` : ''}</div>`; tab = 'tx'; F = {dept: '', state: '', q: ''}; await load(); scrollTo(0, 0); });
+    form('#f', async a => { const r = await run('add', {...a, depts: [...$$('#f [name=dept]:checked')].map(x => x.value)}), bad = await send(r.number, $('#upa').files, 1); shown = `<div class="card new" style="margin-bottom:16px"><p>سُجلت المعاملة. أعطِ العميل هذا الرقم ليتابعها:</p><b class="no">${esc(r.number)}</b>${bad ? `<p class="bad">لم تُرفع كل المرفقات: ${esc(bad)}. أكمل رفعها من المعاملة نفسها.</p>` : ''}</div>`; tab = 'tx'; F = {dept: '', state: '', q: ''}; draw(); scrollTo(0, 0); });
   },
   clients() { $$('[data-client]').forEach(b => b.onclick = () => go('tx', {q: b.dataset.client})); },
   staff() {
-    const up = async () => { await load(); scrollTo(0, 0); };
-    form('#new', async a => { const r = await call('staffAdd', a); pin(a.name, r.pin); await up(); });
-    $$('[data-pin]').forEach(b => b.onclick = () => work($('main'), async () => { const s = D.staff.find(x => x.id === +b.dataset.pin); pin(s.name, (await call('staffPin', {id: s.id})).pin); await up(); }));
-    $$('[data-act]').forEach(b => b.onclick = () => work($('main'), async () => { await call('staffActive', {id: +b.dataset.act, active: b.dataset.on === '1'}); await load(); }));
+    const up = () => { draw(); scrollTo(0, 0); };
+    form('#new', async a => { const r = await run('staffAdd', a); pin(a.name, r.pin); up(); });
+    $$('[data-pin]').forEach(b => b.onclick = () => work($('main'), async () => { const s = D.staff.find(x => x.id === +b.dataset.pin); pin(s.name, (await run('staffPin', {id: s.id})).pin); up(); }));
+    $$('[data-act]').forEach(b => b.onclick = () => work($('main'), async () => { await run('staffActive', {id: +b.dataset.act, active: b.dataset.on === '1'}); draw(); }));
   },
-  set() { form('#days', async a => { for (const k of Object.keys(a)) if (+a[k] !== D.days[k]) await call('days', {dept: k, days: a[k]}); shown = '<div class="card" style="margin-bottom:16px" role="status">تم الحفظ. تطبق المدد على المعاملات التي تصل القسم من الآن.</div>'; await load(); }); }
+  set() { form('#days', async a => { for (const k of Object.keys(a)) if (+a[k] !== D.days[k]) await run('days', {dept: k, days: a[k]}); shown = '<div class="card" style="margin-bottom:16px" role="status">تم الحفظ. تطبق المدد على المعاملات التي تصل القسم من الآن.</div>'; draw(); }); }
 };
 
 /* one transaction */
@@ -213,22 +227,30 @@ async function send(no, files, desk) {
   try { for (const [i, f] of l.entries()) { if ($('#pg')) $('#pg').textContent = `جارٍ رفع ${i + 1} من ${l.length}: ${f.name}`; await call('upload', {number: no, name: f.name, data: await read(f), desk}); } } catch (x) { return x.message; }
   return '';
 }
+const recalls = () => $$('[data-recall]').forEach(b => b.onclick = () => {
+  const d = $('#d'), no = b.dataset.recall; d.onclose = null;
+  d.innerHTML = `<div class="head"><h2>استرجاع المعاملة <span class="no">${esc(no)}</span></h2><button data-x>إغلاق</button></div><p>ترجع المعاملة إلى قسمك لتعدّل عملك، ثم ترسلها من جديد.</p><form id="rc"><label>سبب الاسترجاع<textarea id="rwhy" name="reason" rows="2" maxlength="580" required></textarea></label><button class="go wide">استرجاع المعاملة</button>${ERR}</form>`;
+  d.querySelector('[data-x]').onclick = () => d.close();
+  form('#rc', async a => { await run('recall', {number: no, ...a}); d.close(); draw(); });
+  d.showModal();
+});
 async function open(no) {
+  if (!D.tx.some(x => x.number === no)) return draw();      // it left while the list was on the screen
   const t = D.tx.find(x => x.number === no), me = D.me.role, eng = me in D.depts, fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : '', d = $('#d');
   d.innerHTML = `<div class="head"><h2><span class="no">${esc(no)}</span> — ${esc(t.client)}</h2><button data-x>إغلاق</button></div>${tag(t)}
     <dl>${fact('نوع المشروع', esc(t.type))}${fact('تاريخ الاستلام', day(t.created))}${fact('القسم الحالي', t.done ? '' : esc(D.stages[t.dept]))}${fact('المهندس المسؤول', t.done ? '' : esc(t.engineer))}${fact('المدة في القسم', t.done ? '' : stay(t))}${fact('جوال العميل', t.phone ? `<bdi dir="ltr">${esc(t.phone)}</bdi>` : '')}${fact('آخر تحديث', day(t.updated))}</dl><div id="vw"><p class="mute">جارٍ الفتح…</p>${ERR}</div>`;
   d.querySelector('[data-x]').onclick = () => d.close();
-  d.onclose = () => { if (t.fresh) load().catch(() => {}); };
+  d.onclose = () => { if (t.fresh) quiet(); };
   if (!d.open) d.showModal();
-  const over = async (action, a) => { await call(action, {number: no, from: t.dept, ...a}); d.onclose = null; d.close(); await load(); };
+  const over = async (action, a) => { await run(action, {number: no, from: t.dept, ...a}); d.onclose = null; d.close(); draw(); };
   await work($('#vw'), async () => {
-    const v = await call('view', {number: no}), act = !t.done && me !== 'reception', last = v.next[0], label = k => D.stages[k] || 'مرفقات العميل';
+    const v = await call('view', {number: no}), look = me === 'overseer', act = !t.done && !look && me !== 'reception', last = v.next[0], label = k => D.stages[k] || 'مرفقات العميل';
     const group = k => { const l = v.files.filter(f => f.dept === k); return l.length ? `<h3>${esc(label(k))}</h3>${l.map(f => `<div class="file"><span>${esc(f.name)}<small>${esc(f.by)} — ${at(f.at)} — ${size(f.size)}</small></span>${kind(f.name) ? `<button data-file="${f.id}" data-show="1">فتح</button>` : ''}<button data-file="${f.id}">تنزيل</button></div>`).join('')}` : ''; };
     $('#vw').innerHTML = `${v.back ? `<p class="noteb red"><b>أُرجعت من ${esc(D.stages[v.back.dept])}</b>${esc(v.back.reason)}</p>` : ''}
-    <div class="part" id="fl"><h2>ملفات المعاملة</h2>${['reception', ...Object.keys(D.stages)].map(group).join('') || '<p class="mute">لا توجد ملفات بعد.</p>'}${t.done ? '' : `<label class="up" style="margin-top:12px">${act ? 'رفع ملفات العمل' : 'رفع مرفقات العميل'}<input type="file" id="upl" multiple></label>`}${ERR}<p class="mute" id="pg" role="status"></p></div>
+    <div class="part" id="fl"><h2>ملفات المعاملة</h2>${['reception', ...Object.keys(D.stages)].map(group).join('') || '<p class="mute">لا توجد ملفات بعد.</p>'}${t.done || look ? '' : `<label class="up" style="margin-top:12px">${act ? 'رفع ملفات العمل' : 'رفع مرفقات العميل'}<input type="file" id="upl" multiple></label>`}${ERR}<p class="mute" id="pg" role="status"></p></div>
     ${act ? `<form id="mv" class="part">${v.next.length > 1 ? `<label>القسم التالي<select id="to" name="to">${v.next.map(k => `<option value="${k}">${esc(D.stages[k])}</option>`).join('')}</select></label>` : `<input type="hidden" name="to" value="${last}">${D.stages[last] ? `<p>القسم التالي: <b>${esc(D.stages[last])}</b></p>` : ''}`}<button class="go wide">${last === 'done' ? 'اعتماد وتسليم للعميل' : 'إنهاء وإرسال للقسم التالي'}</button>${ERR}</form>
     ${v.prev ? `<details class="part"><summary>إرجاع إلى ${esc(D.stages[v.prev])}</summary><form id="bk"><label>سبب الإرجاع<textarea id="why" name="reason" rows="2" maxlength="600" required></textarea></label><button>إرجاع المعاملة</button>${ERR}</form></details>` : ''}` : ''}
-    ${t.done && eng ? '' : `<form id="nt" class="part"><label>ملاحظات ونواقص (يراها العميل)<textarea id="note" name="text" rows="3" maxlength="600">${esc(t.note)}</textarea></label><button>حفظ الملاحظة</button>${ERR}</form>`}
+    ${look ? (t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : '') : t.done && eng ? '' : `<form id="nt" class="part"><label>ملاحظات ونواقص (يراها العميل)<textarea id="note" name="text" rows="3" maxlength="600">${esc(t.note)}</textarea></label><button>حفظ الملاحظة</button>${ERR}</form>`}
     ${v.steps ? `<div class="part"><h2>سجل انتقال المعاملة</h2>${steps(t, v)}</div>` : ''}`;
     $$('[data-file]').forEach(b => b.onclick = () => work($('#fl'), () => fetchFile(+b.dataset.file, v.files.find(f => f.id === +b.dataset.file).name, b.dataset.show)));
     if ($('#upl')) $('#upl').onchange = e => work(d, async () => {
@@ -238,13 +260,13 @@ async function open(no) {
     });
     form('#mv', a => over('move', a));
     form('#bk', a => over('back', a));
-    form('#nt', async a => { await call('note', {number: no, text: a.text}); d.onclose = null; d.close(); await load(); });
+    form('#nt', async a => { await run('note', {number: no, text: a.text}); d.onclose = null; d.close(); draw(); });
   });
 }
-// Lists refresh by themselves every minute, never while someone is typing or has a transaction open.
-setInterval(() => { if (D && ['home', 'tx'].includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName)) load().catch(() => {}); }, 60000);
+// Lists refresh by themselves every minute.
+setInterval(() => { if (D && idle()) quiet(); }, 60000);
 window.openAs = async t => { keep(t); start(); if ($('#d').open) $('#d').close(); if (t) await load(); else client(); };
-T ? load().catch(client) : client();
+if (T) { solo('<div class="card"><p>جارٍ الفتح…</p></div>', ''); load().catch(client); } else client();
 })();
 </script>
 </body>
