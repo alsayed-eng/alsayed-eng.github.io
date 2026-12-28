@@ -205,7 +205,7 @@ const BIND = {
   },
   add() {
     $('#upa').onchange = e => { const n = e.target.files.length; $('#upn').textContent = n ? `المرفقات المختارة: ${n}` : 'الملفات والمرفقات (اختياري)'; };
-    const parts = [...$$('#f [name=dept]')], whole = parts.filter(x => !['dev', 'safety'].includes(x.value)), full = $('#full');      // the whole project: every department at once, but development and safety, which are added by hand
+    const parts = [...$$('#f [name=dept]')], whole = parts.filter(x => !['interior', 'dev', 'safety'].includes(x.value)), full = $('#full');      // the whole project: every department at once, but interior design, development and safety, which are added by hand
     if (full) full.onchange = () => whole.forEach(x => { x.checked = full.checked; });
     parts.forEach(x => x.onchange = () => { full.checked = whole.every(y => y.checked); });
     $('#client').onchange = e => { const t = D.tx.find(x => x.client === e.target.value); if (t && t.phone && !$('#cphone').value) $('#cphone').value = t.phone; };
