@@ -97,7 +97,7 @@ function client() {
   form('#f', async a => {
     $('#r').innerHTML = '';
     const r = await call('track', a);
-    $('#r').innerHTML = r.list.map(t => `<div class="card res" style="margin-top:16px"><dl><div><dt>رقم المعاملة</dt><dd><span class="no">${esc(t.number)}</span></dd></div><div><dt>نوع المشروع</dt><dd>${esc(t.type)}</dd></div><div><dt>حالة الطلب</dt><dd><span class="tag ${t.dept ? 'w' : 'd'}">${esc(t.state)}</span></dd></div>${t.dept ? `<div><dt>القسم الحالي</dt><dd>${esc(t.dept)}</dd></div>` : ''}<div><dt>آخر تحديث</dt><dd>${day(t.updated)}</dd></div></dl>${t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : '<p class="mute">لا توجد ملاحظات أو نواقص.</p>'}</div>`).join('');
+    $('#r').innerHTML = r.list.map(t => `<div class="card res" style="margin-top:16px"><dl><div><dt>رقم المعاملة</dt><dd><span class="no">${esc(t.number)}</span></dd></div><div><dt>نوع المشروع</dt><dd>${esc(t.type)}</dd></div><div><dt>حالة الطلب</dt><dd><span class="tag ${t.dept ? 'w' : 'd'}">${esc(t.state)}</span></dd></div>${t.dept ? `<div><dt>القسم الحالي</dt><dd>${esc(t.dept)}</dd></div>` : ''}${t.engineer ? `<div><dt>المهندس المسؤول</dt><dd>${esc(t.engineer)}</dd></div>` : ''}<div><dt>آخر تحديث</dt><dd>${day(t.updated)}</dd></div></dl>${t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : '<p class="mute">لا توجد ملاحظات أو نواقص.</p>'}</div>`).join('');
   });
   $('#staff').onclick = login;
 }
@@ -193,7 +193,9 @@ const BIND = {
     const up = () => { F = {q: $('#q').value.trim(), dept: $('#fd').value, state: $('#fs').value}; $('#l').innerHTML = table(hits()); openers(); };
     form('#ask', async a => {
       $('#ar').innerHTML = '';
-      $('#ar').innerHTML = (await call('ask', a)).list.map(t => `<div class="part"><dl><div><dt>رقم المعاملة</dt><dd><span class="no">${esc(t.number)}</span></dd></div><div><dt>اسم العميل</dt><dd>${esc(t.client)}</dd></div><div><dt>نوع المشروع</dt><dd>${esc(t.type)}</dd></div><div><dt>الحالة</dt><dd>${t.dept ? esc(t.dept) : 'مكتملة'}</dd></div><div><dt>آخر تحديث</dt><dd>${day(t.updated)}</dd></div></dl>${t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : ''}${t.here && D.tx.some(x => x.number === t.number) ? `<button data-open="${esc(t.number)}">${ic('eye')}عرض</button>` : t.mine ? `<button data-recall="${esc(t.number)}">استرجاع</button>` : ''}</div>`).join('');
+      const r = (await call('ask', a)).list;
+      $('#ar').innerHTML = r.map(t => `<div class="part" data-ask="${esc(t.number)}"><dl><div><dt>رقم المعاملة</dt><dd><span class="no">${esc(t.number)}</span></dd></div><div><dt>اسم العميل</dt><dd>${esc(t.client)}</dd></div><div><dt>نوع المشروع</dt><dd>${esc(t.type)}</dd></div><div><dt>الحالة</dt><dd>${t.dept ? esc(t.dept) : 'مكتملة'}</dd></div>${t.engineer ? `<div><dt>المهندس المسؤول</dt><dd>${esc(t.engineer)}</dd></div>` : ''}<div><dt>تاريخ الاستلام</dt><dd>${day(t.created)}</dd></div><div><dt>آخر تحديث</dt><dd>${day(t.updated)}</dd></div></dl>${t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : ''}<h3>ملفات المعاملة</h3>${listed(t.files)}${ERR}${t.here && D.tx.some(x => x.number === t.number) ? `<button data-open="${esc(t.number)}">${ic('eye')}عرض</button>` : t.mine ? `<button data-recall="${esc(t.number)}">استرجاع</button>` : ''}</div>`).join('');
+      r.forEach(t => openFiles($(`[data-ask="${t.number}"]`), t.files));
       openers(); recalls();
     });
     recalls(); payBind();
@@ -251,6 +253,9 @@ const recalls = () => $$('[data-recall]').forEach(b => b.onclick = () => {
   form('#rc', async a => { await run('recall', {number: no, ...a}); d.close(); draw(); });
   d.showModal();
 });
+const group = (files, k) => { const l = files.filter(f => f.dept === k); return l.length ? `<h3>${esc(D.stages[k] || 'مرفقات العميل')}</h3>${l.map(f => `<div class="file"><span>${esc(f.name)}<small>${esc(f.by)} — ${at(f.at)} — ${size(f.size)}</small></span>${kind(f.name) ? `<button data-file="${f.id}" data-show="1">فتح</button>` : ''}<button data-file="${f.id}">تنزيل</button></div>`).join('')}` : ''; };
+const listed = files => ['reception', ...Object.keys(D.stages)].map(k => group(files, k)).join('') || '<p class="mute">لا توجد ملفات بعد.</p>';
+const openFiles = (box, files) => box.querySelectorAll('[data-file]').forEach(b => b.onclick = () => work(box, () => fetchFile(+b.dataset.file, files.find(f => f.id === +b.dataset.file).name, b.dataset.show)));
 async function open(no) {
   if (!D.tx.some(x => x.number === no)) return draw();      // it left while the list was on the screen
   const t = D.tx.find(x => x.number === no), me = D.me.role, eng = me in D.depts, fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : '', d = $('#d');
@@ -261,17 +266,16 @@ async function open(no) {
   if (!d.open) d.showModal();
   const over = async (action, a) => { await run(action, {number: no, from: t.dept, ...a}); d.onclose = null; d.close(); draw(); };
   await work($('#vw'), async () => {
-    const v = await call('view', {number: no}), look = me === 'overseer', act = !t.done && !look && me !== 'reception', fix = !look && !(t.done && me !== 'manager'), way = !eng && !t.done && t.dept !== 'review', last = v.next[0], label = k => D.stages[k] || 'مرفقات العميل';
-    const group = k => { const l = v.files.filter(f => f.dept === k); return l.length ? `<h3>${esc(label(k))}</h3>${l.map(f => `<div class="file"><span>${esc(f.name)}<small>${esc(f.by)} — ${at(f.at)} — ${size(f.size)}</small></span>${kind(f.name) ? `<button data-file="${f.id}" data-show="1">فتح</button>` : ''}<button data-file="${f.id}">تنزيل</button></div>`).join('')}` : ''; };
+    const v = await call('view', {number: no}), look = me === 'overseer', act = !t.done && !look && me !== 'reception', fix = !look && !(t.done && me !== 'manager'), way = !eng && !t.done && t.dept !== 'review', last = v.next[0];
     $('#vw').innerHTML = `${v.back ? `<p class="noteb red"><b>أُرجعت من ${esc(D.stages[v.back.dept])}</b>${esc(v.back.reason)}</p>` : ''}
-    <div class="part" id="fl"><h2>ملفات المعاملة</h2>${['reception', ...Object.keys(D.stages)].map(group).join('') || '<p class="mute">لا توجد ملفات بعد.</p>'}${t.done || look ? '' : `<label class="up" style="margin-top:12px">${act ? 'رفع ملفات العمل' : 'رفع مرفقات العميل'}<input type="file" id="upl" multiple></label>`}${ERR}<p class="mute" id="pg" role="status"></p></div>
+    <div class="part" id="fl"><h2>ملفات المعاملة</h2>${listed(v.files)}${t.done || look ? '' : `<label class="up" style="margin-top:12px">${act ? 'رفع ملفات العمل' : 'رفع مرفقات العميل'}<input type="file" id="upl" multiple></label>`}${ERR}<p class="mute" id="pg" role="status"></p></div>
     ${act ? `<form id="mv" class="part">${v.next.length > 1 ? `<label>القسم التالي<select id="to" name="to">${v.next.map(k => `<option value="${k}">${esc(D.stages[k])}</option>`).join('')}</select></label>` : `<input type="hidden" name="to" value="${last}">${D.stages[last] ? `<p>القسم التالي: <b>${esc(D.stages[last])}</b></p>` : ''}`}<button class="go wide">${last === 'done' ? 'اعتماد وتسليم للعميل' : 'إنهاء وإرسال للقسم التالي'}</button>${ERR}</form>
     ${v.prev ? `<details class="part"><summary>إرجاع إلى ${esc(D.stages[v.prev])}</summary><form id="bk"><label>سبب الإرجاع<textarea id="why" name="reason" rows="2" maxlength="600" required></textarea></label><button>إرجاع المعاملة</button>${ERR}</form></details>` : ''}` : ''}
     ${look ? (t.note ? `<p class="noteb"><b>ملاحظات ونواقص</b>${esc(t.note)}</p>` : '') : t.done && eng ? '' : `<form id="nt" class="part"><label>ملاحظات ونواقص (يراها العميل)<textarea id="note" name="text" rows="3" maxlength="600">${esc(t.note)}</textarea></label><button>حفظ الملاحظة</button>${ERR}</form>`}
     ${fix ? `<details class="part"><summary style="color:var(--p)">تعديل بيانات المعاملة</summary><form id="ec" autocomplete="off"><label>اسم العميل<input id="eclient" name="client" value="${esc(t.client)}" maxlength="80" required></label><label>نوع المشروع<input id="etype" name="type" value="${esc(t.type)}" maxlength="80" required></label><label>${eng ? 'جوال العميل (اتركه فارغاً إذا لم يتغير)' : 'جوال العميل'}<input id="ecphone" name="phone" type="tel" inputmode="tel" dir="ltr" value="${esc(t.phone || '')}" ${eng ? '' : 'required'}></label>${way ? `<fieldset class="cks"><legend>الأقسام المطلوبة</legend>${Object.entries(D.depts).map(([k, l]) => `<label><input type="checkbox" name="dept" value="${k}" ${v.route.includes(k) ? 'checked' : ''} ${k === t.dept || v.fin.includes(k) ? 'disabled' : ''}>${esc(l)}</label>`).join('')}</fieldset>` : ''}<button class="go wide">حفظ التعديل</button>${ERR}</form></details>
     <details class="part"><summary>حذف المعاملة</summary><form id="er"><p>تختفي المعاملة من القوائم ومن صفحة العميل. تبقى 30 يوماً في قائمة المحذوفات عند المدير ويستطيع استعادتها، ثم تختفي نهائياً مع ملفاتها.</p><label>سبب الحذف<textarea id="ewhy" name="reason" rows="2" maxlength="300" required></textarea></label><button class="bad">حذف المعاملة</button>${ERR}</form></details>` : ''}
     ${v.steps ? `<div class="part"><h2>سجل انتقال المعاملة</h2>${steps(t, v)}</div>` : ''}${(v.log || []).length ? `<div class="part"><h2>سجل التعديلات</h2>${v.log.map(l => `<p style="white-space:pre-line">${esc(l.text)}<small class="mute" style="display:block">${esc(l.by)} — ${at(l.at)}</small></p>`).join('')}</div>` : ''}`;
-    $$('[data-file]').forEach(b => b.onclick = () => work($('#fl'), () => fetchFile(+b.dataset.file, v.files.find(f => f.id === +b.dataset.file).name, b.dataset.show)));
+    openFiles($('#fl'), v.files);
     if ($('#upl')) $('#upl').onchange = e => work(d, async () => {
       const bad = await send(no, e.target.files, act ? 0 : 1);
       if (!D) return;
