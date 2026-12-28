@@ -75,7 +75,7 @@ const day = t => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {t
 const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? n + ' أيام' : n + ' يوماً';
 const at = t => day(t) + '، ' + new Date(t).toLocaleTimeString('ar-SA-u-nu-latn', {timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit'});
 const stay = (t, end) => { const n = Math.floor(((end || Date.now()) - t.since) / 864e5); return n < 1 ? 'أقل من يوم' : days(n); };
-const COLOR = {arch: '#5a3a9c', str: '#b87a1e', survey: '#3b82d6', elec: '#c2416b', dev: '#9a4fc4', safety: '#6b8e23', sup: '#2f6fa8', finance: '#a8552a', review: '#8a8494', reception: '#2b8a7e'};
+const COLOR = {arch: '#5a3a9c', str: '#b87a1e', survey: '#3b82d6', elec: '#c2416b', interior: '#1f9ba3', dev: '#9a4fc4', safety: '#6b8e23', sup: '#2f6fa8', finance: '#a8552a', review: '#8a8494', reception: '#2b8a7e'};
 let T = '', D = null, tab = '', F = {dept: '', state: '', q: ''}, shown = '', look = '', seq = 0, drawn = '';      // shown: a new number or PIN, displayed once; look: number in the side panel
 const keep = t => { T = t; try { t ? sessionStorage.setItem('mt', t) : sessionStorage.removeItem('mt'); } catch (e) {} };
 try { T = sessionStorage.getItem('mt') || ''; } catch (e) {}
