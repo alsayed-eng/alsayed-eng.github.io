@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>متابعة المعاملات</title>
-<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="المعاملات">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
@@ -92,19 +92,24 @@ const work = async (box, f) => {
 const form = (id, f) => { const x = $(id); if (x) x.onsubmit = ev => { ev.preventDefault(); work(x, () => f(Object.fromEntries(new FormData(x)))); }; };
 const ERR = '<p class="err" role="alert"></p>';
 
-/* What has just arrived in the department is told on whatever page is open: a line that stays until it is answered, a sound, and a notification of the computer when the page is behind others. */
-const FRESH = t => t.number + '|' + t.since, ASK = () => 'Notification' in window && Notification.permission === 'default' && !/Android|iPhone|iPad/.test(navigator.userAgent);
-let known = null, came = [], snd = null;
+/* What has just arrived in the department is told on whatever page is open: a line that stays until it is answered, and a sound. With the page closed the device itself is told (sw.js). */
+const FRESH = t => t.number + '|' + t.since;
+const PUSH = window.API && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, IPHONE = window.API && !PUSH && /iPhone|iPad/.test(navigator.userAgent);      // an iPhone allows it only to a page on its home screen
+const enroll = async () => {
+  const w = await navigator.serviceWorker.ready; let s = await w.pushManager.getSubscription();
+  if (!s) { const {key} = await call('push'); s = await w.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))}); }
+  await call('push', {url: s.endpoint});
+};
+let enrolled = false, known = null, came = [], snd = null;
 document.addEventListener('pointerdown', () => { try { snd = snd || new AudioContext(); snd.resume(); } catch (e) {} });      // a browser gives sound only after a press
 const ring = () => { try { [880, 1175].forEach((hz, i) => { const o = snd.createOscillator(), g = snd.createGain(), s = snd.currentTime + i * .18; o.frequency.value = hz; g.gain.setValueAtTime(.25, s); g.gain.exponentialRampToValueAtTime(.001, s + .35); o.connect(g).connect(snd.destination); o.start(s); o.stop(s + .36); }); } catch (e) {} };
-const hush = () => { known = null; came = []; note(); };
+const hush = () => { enrolled = false; known = null; came = []; note(); };
 function news() {
   if (!D || !D.me.dept) return hush();
   const l = D.tx.filter(t => t.fresh), add = known ? l.filter(t => !known.includes(FRESH(t))) : [];
   known = l.map(FRESH); came = l.filter(t => add.includes(t) || came.some(x => FRESH(x) === FRESH(t))); note();
   if (!add.length) return;
   ring();
-  try { if (Notification.permission === 'granted' && !document.hasFocus()) { const n = new Notification(add.length > 1 ? `وصلت القسم ${add.length} معاملات جديدة` : 'وصلت القسم معاملة جديدة', {body: add.map(t => t.number).join('، '), dir: 'rtl', lang: 'ar'}); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
 }
 function note() {
   $('.news')?.remove(); if (!came.length) return;
@@ -149,13 +154,14 @@ function draw() {
   document.body.classList.remove('nav'); drawn = JSON.stringify(D); news();
   $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
     <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? CO : tab === 'tx' && eng ? esc(D.stages[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.stages[m] || {manager: 'المدير', overseer: 'المشرف العام'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
-    <main>${shown}${eng && tab === 'tx' && ASK() ? `<p><button id="ntf">${ic('bell')}تفعيل إشعارات الكمبيوتر</button></p>` : ''}${m === 'overseer' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
+    <main>${shown}${tab !== menu[0] || m === 'reception' ? '' : PUSH && Notification.permission === 'default' ? `<form id="ntf" class="noteb"><p style="margin:0 0 8px">فعّل الإشعارات ليصلك تنبيه على هذا الجهاز عند وصول معاملة إلى ${eng ? 'قسمك' : 'أي قسم'}، حتى والموقع مقفل.</p><button class="go">${ic('bell')}تفعيل الإشعارات</button>${ERR}</form>` : IPHONE ? '<p class="noteb"><b>الإشعارات على الآيفون</b>اضغط زر المشاركة في Safari، ثم «إضافة إلى الشاشة الرئيسية». بعدها افتح النظام من الأيقونة الجديدة وفعّل الإشعارات.</p>' : ''}${m === 'overseer' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
   shown = '';
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
   $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('tx', {state: 'late'}); else if (n) open(n.number); };
-  if ($('#ntf')) $('#ntf').onclick = async () => { await Notification.requestPermission(); draw(); };
-  $('#out').onclick = async () => { try { await call('logout'); } catch (e) {} keep(''); D = null; client(); };
+  form('#ntf', async () => { if (await Notification.requestPermission() === 'granted') { enrolled = true; await enroll(); } draw(); });
+  if (PUSH && m !== 'reception' && !enrolled && Notification.permission === 'granted') { enrolled = true; enroll().catch(() => {}); }      // after every sign-in: this device belongs to whoever is in
+  $('#out').onclick = async () => { try { await call('logout', {url: PUSH && (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint}); } catch (e) {} keep(''); D = null; client(); };
   (BIND[tab] || (() => {}))(); openers();
 }
 const go = (k, f) => { tab = k; F = {dept: '', state: '', q: '', ...f}; draw(); quiet(); scrollTo(0, 0); };
@@ -335,7 +341,7 @@ async function open(no) {
 }
 // Lists refresh by themselves every minute. A department asks also behind other windows and while writing, to be told of what arrives.
 const again = () => { if (D && (idle() || D.me.dept)) quiet(); };
-setInterval(again, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
+setInterval(again, 60000); if (PUSH) { navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('message', again); } document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
 window.openAs = async t => { keep(t); start(); if ($('#d').open) $('#d').close(); if (t) await load(); else client(); };
 if (T) { solo('<div class="card"><p>جارٍ الفتح…</p></div>', ''); load().catch(client); } else client();
 })();
