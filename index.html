@@ -96,7 +96,7 @@ const ERR = '<p class="err" role="alert"></p>';
 const FRESH = t => t.number + '|' + t.since;
 const PUSH = window.API && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, IPHONE = window.API && !PUSH && /iPhone|iPad/.test(navigator.userAgent);      // an iPhone allows it only to a page on its home screen
 const enroll = async () => {
-  const w = await navigator.serviceWorker.ready; let s = await w.pushManager.getSubscription();
+  await navigator.serviceWorker.register('sw.js'); const w = await navigator.serviceWorker.ready; let s = await w.pushManager.getSubscription();
   if (!s) { const {key} = await call('push'); s = await w.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))}); }
   await call('push', {url: s.endpoint});
 };
@@ -159,7 +159,7 @@ function draw() {
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
   $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('tx', {state: 'late'}); else if (n) open(n.number); };
-  form('#ntf', async () => { if (await Notification.requestPermission() === 'granted') { enrolled = true; await enroll(); } draw(); });
+  form('#ntf', async () => { if (await Notification.requestPermission() === 'granted') { enrolled = true; try { await enroll(); } catch (e) { enrolled = false; throw new Error('تعذر تفعيل الإشعارات. حدّث الصفحة وحاول مرة أخرى، أو جرّب متصفح Chrome.'); } } if (D) draw(); });
   if (PUSH && m !== 'reception' && !enrolled && Notification.permission === 'granted') { enrolled = true; enroll().catch(() => {}); }      // after every sign-in: this device belongs to whoever is in
   $('#out').onclick = async () => { try { await call('logout', {url: PUSH && (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint}); } catch (e) {} keep(''); D = null; client(); };
   (BIND[tab] || (() => {}))(); openers();
@@ -341,7 +341,7 @@ async function open(no) {
 }
 // Lists refresh by themselves every minute. A department asks also behind other windows and while writing, to be told of what arrives.
 const again = () => { if (D && (idle() || D.me.dept)) quiet(); };
-setInterval(again, 60000); if (PUSH) { navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('message', again); } document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
+setInterval(again, 60000); if (PUSH) { navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', again); } document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
 window.openAs = async t => { keep(t); start(); if ($('#d').open) $('#d').close(); if (t) await load(); else client(); };
 if (T) { solo('<div class="card"><p>جارٍ الفتح…</p></div>', ''); load().catch(client); } else client();
 })();
