@@ -60,6 +60,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:22px;margin:0;flex:none;a
 .up{justify-content:center;border:2px dashed var(--p);color:var(--p)}.up input{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0}.up:focus-within{outline:3px solid var(--g)}
 .file{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.file span{flex:1 1 120px;overflow-wrap:anywhere;line-height:1.4}.file small,.steps small{display:block;color:var(--mute)}.file button{padding:4px 12px}
 h3{font-size:16px;margin:12px 0 2px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--red)}.noteb.red{background:#fdeeec;border-color:var(--red)}.noteb{margin:12px 0}.wide+.err,.up+.err{margin:10px 0 0}
+.news{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;width:min(520px,calc(100vw - 24px));display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:2px solid var(--g);border-radius:14px;padding:12px 14px;box-shadow:0 10px 34px #1a0f2b55}.news p{flex:1 1 130px;margin:0;line-height:1.5;overflow-wrap:anywhere}.news b{display:block}
 </style>
 </head>
 <body>
@@ -91,8 +92,33 @@ const work = async (box, f) => {
 const form = (id, f) => { const x = $(id); if (x) x.onsubmit = ev => { ev.preventDefault(); work(x, () => f(Object.fromEntries(new FormData(x)))); }; };
 const ERR = '<p class="err" role="alert"></p>';
 
+/* What has just arrived in the department is told on whatever page is open: a line that stays until it is answered, a sound, and a notification of the computer when the page is behind others. */
+const FRESH = t => t.number + '|' + t.since, ASK = () => 'Notification' in window && Notification.permission === 'default' && !/Android|iPhone|iPad/.test(navigator.userAgent);
+let known = null, came = [], snd = null;
+document.addEventListener('pointerdown', () => { try { snd = snd || new AudioContext(); snd.resume(); } catch (e) {} });      // a browser gives sound only after a press
+const ring = () => { try { [880, 1175].forEach((hz, i) => { const o = snd.createOscillator(), g = snd.createGain(), s = snd.currentTime + i * .18; o.frequency.value = hz; g.gain.setValueAtTime(.25, s); g.gain.exponentialRampToValueAtTime(.001, s + .35); o.connect(g).connect(snd.destination); o.start(s); o.stop(s + .36); }); } catch (e) {} };
+const hush = () => { known = null; came = []; note(); };
+function news() {
+  if (!D || !D.me.dept) return hush();
+  const l = D.tx.filter(t => t.fresh), add = known ? l.filter(t => !known.includes(FRESH(t))) : [];
+  known = l.map(FRESH); came = l.filter(t => add.includes(t) || came.some(x => FRESH(x) === FRESH(t))); note();
+  if (!add.length) return;
+  ring();
+  try { if (Notification.permission === 'granted' && !document.hasFocus()) { const n = new Notification(add.length > 1 ? `وصلت القسم ${add.length} معاملات جديدة` : 'وصلت القسم معاملة جديدة', {body: add.map(t => t.number).join('، '), dir: 'rtl', lang: 'ar'}); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
+}
+function note() {
+  $('.news')?.remove(); if (!came.length) return;
+  const n = document.createElement('div'), d = $('#d'), one = came.length === 1 && came[0]; n.className = 'news'; n.setAttribute('role', 'alert');
+  n.innerHTML = `<p><b>${one ? one.returned ? 'رجعت إلى القسم معاملة' : 'وصلت القسم معاملة جديدة' : came.length === 2 ? 'وصلت القسم معاملتان' : `وصلت القسم ${came.length} معاملات`}</b>${one ? `<span class="no">${esc(one.number)}</span> — ${esc(one.client)}` : ''}</p><button class="go">عرض</button><button>إغلاق</button>`;
+  const [see, shut] = n.querySelectorAll('button');
+  see.onclick = () => { came = []; if (d.open) d.close(); note(); one ? open(one.number) : go('tx'); };
+  shut.onclick = () => { came = []; note(); };
+  (d.open ? d : document.body).append(n);      // over an open transaction too
+}
+$('#d').addEventListener('close', () => note());
+
 /* the client's own page, and sign-in */
-const solo = (body, foot) => { document.body.classList.remove('nav'); $('#v').innerHTML = `<div class="solo"><header><img src="${LOGO}" alt="ALSAYED"><p>${CO}</p></header>${body}<footer>${foot}</footer></div>`; };
+const solo = (body, foot) => { hush(); document.body.classList.remove('nav'); $('#v').innerHTML = `<div class="solo"><header><img src="${LOGO}" alt="ALSAYED"><p>${CO}</p></header>${body}<footer>${foot}</footer></div>`; };
 function client() {
   solo(`<div class="card"><h1>متابعة معاملتك</h1><form id="f"><label>رقم الجوال أو رقم المعاملة<input id="number" name="number" type="tel" inputmode="tel" autocomplete="off" dir="ltr" required></label><button class="go wide">عرض الحالة</button>${ERR}</form></div><div id="r" aria-live="polite"></div>`, '<button id="staff">دخول الموظفين</button>');
   form('#f', async a => {
@@ -107,7 +133,7 @@ function login() {
   form('#f', async a => { const r = await call('login', {...a, home: 1}); keep(r.r.token); start(); seq++; D = r.home; draw(); });
   $('#back').onclick = client;
 }
-const start = () => { tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
+const start = () => { hush(); tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
 
 /* staff frame */
 const MENU = {manager: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients'], review: ['tx']};
@@ -117,17 +143,18 @@ async function load() { const n = ++seq, d = await call('home'); if (n === seq) 
 const run = async (action, args) => { const r = await call(action, {...args, home: 1}); seq++; D = r.home; return r.r; };
 // Refresh behind the page: drawn only when something changed, never while someone is typing or has a transaction open.
 const idle = () => ['home', 'tx', 'clients', 'reports'].includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName);
-const quiet = () => { const n = ++seq; return call('home').then(d => { if (n !== seq || !D) return; D = d; if (JSON.stringify(d) !== drawn && idle()) draw(); }).catch(() => {}); };
+const quiet = () => { const n = ++seq; return call('home').then(d => { if (n !== seq || !D) return; D = d; news(); if (JSON.stringify(d) !== drawn && idle()) draw(); }).catch(() => {}); };
 function draw() {
   const m = D.me.role, menu = MENU[m] || ['tx', 'add'], eng = D.me.dept, late = D.tx.filter(t => eng ? t.fresh : t.late).length, bell = eng ? 'المعاملات الجديدة' : 'المعاملات المتأخرة'; tab = menu.includes(tab) ? tab : menu[0];
-  document.body.classList.remove('nav'); drawn = JSON.stringify(D);
+  document.body.classList.remove('nav'); drawn = JSON.stringify(D); news();
   $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
     <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? CO : tab === 'tx' && eng ? esc(D.stages[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.stages[m] || {manager: 'المدير', overseer: 'المشرف العام'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
-    <main>${shown}${m === 'overseer' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
+    <main>${shown}${eng && tab === 'tx' && ASK() ? `<p><button id="ntf">${ic('bell')}تفعيل إشعارات الكمبيوتر</button></p>` : ''}${m === 'overseer' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
   shown = '';
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
   $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('tx', {state: 'late'}); else if (n) open(n.number); };
+  if ($('#ntf')) $('#ntf').onclick = async () => { await Notification.requestPermission(); draw(); };
   $('#out').onclick = async () => { try { await call('logout'); } catch (e) {} keep(''); D = null; client(); };
   (BIND[tab] || (() => {}))(); openers();
 }
@@ -274,7 +301,7 @@ async function open(no) {
     <dl>${fact('نوع المشروع', esc(t.type))}${fact('تاريخ الاستلام', day(t.created))}${fact('القسم الحالي', t.done ? '' : esc(D.stages[t.dept]))}${fact('المهندس المسؤول', t.done ? '' : esc(t.engineer))}${fact('المدة في القسم', t.done ? '' : stay(t))}${fact('جوال العميل', t.phone ? `<bdi dir="ltr">${esc(t.phone)}</bdi>` : '')}${p ? fact('المبلغ', cash(p.amount)) + fact('الدفع', esc(D.pays[p.pay])) + (p.pay === 'first' ? fact('المدفوع', cash(p.got)) : '') + fact('المتبقي', rest(p)) : ''}${fact('آخر تحديث', day(t.updated))}</dl><div id="vw"><p class="mute">جارٍ الفتح…</p>${ERR}</div>`;
   d.querySelector('[data-x]').onclick = () => d.close();
   d.onclose = () => { if (t.fresh) quiet(); };
-  if (!d.open) d.showModal();
+  if (!d.open) d.showModal(); note();
   const over = async (action, a) => { await run(action, {number: no, from: t.dept, ...a}); d.onclose = null; d.close(); draw(); };
   await work($('#vw'), async () => {
     const v = await call('view', {number: no}), look = me === 'overseer', wait = v.receive, act = !t.done && !look && me !== 'reception', fix = !wait && !look && !(t.done && me !== 'manager'), desk = t.dept === 'reception', way = !eng && !t.done && t.dept !== 'review', last = v.next[0], opts = l => l.map(k => `<option value="${k}">${esc(k === 'done' ? 'إصدار نهائي للعميل' : D.stages[k])}</option>`).join('');
@@ -306,8 +333,9 @@ async function open(no) {
     form('#nt', async a => { await run('note', {number: no, text: a.text}); d.onclose = null; d.close(); draw(); });
   });
 }
-// Lists refresh by themselves every minute.
-setInterval(() => { if (D && idle()) quiet(); }, 60000);
+// Lists refresh by themselves every minute. A department asks also behind other windows and while writing, to be told of what arrives.
+const again = () => { if (D && (idle() || D.me.dept)) quiet(); };
+setInterval(again, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
 window.openAs = async t => { keep(t); start(); if ($('#d').open) $('#d').close(); if (t) await load(); else client(); };
 if (T) { solo('<div class="card"><p>جارٍ الفتح…</p></div>', ''); load().catch(client); } else client();
 })();
