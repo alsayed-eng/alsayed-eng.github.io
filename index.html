@@ -97,9 +97,17 @@ const FRESH = t => t.number + '|' + t.since;
 const PUSH = window.API && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, IPHONE = window.API && !PUSH && /iPhone|iPad/.test(navigator.userAgent);      // an iPhone allows it only to a page on its home screen
 const enroll = async () => {
   await navigator.serviceWorker.register('sw.js'); const w = await navigator.serviceWorker.ready; let s = await w.pushManager.getSubscription();
+  const fresh = !s;
   if (!s) { const {key} = await call('push'); s = await w.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))}); }
   await call('push', {url: s.endpoint});
+  if (fresh) w.showNotification('تم تفعيل الإشعارات على هذا الجهاز', {icon: 'icon-192.png', lang: 'ar', dir: 'rtl'}).catch(() => {});
 };
+// The browser itself asks for the permission, and only at a press: at the press of the sign-in button, or else the first one after it.
+let asking = null, offered = false, failed = false;
+const permit = () => asking = asking || Notification.requestPermission().finally(() => { asking = null; }), told = () => D && (D.me.dept || D.me.role !== 'reception');
+const enable = () => { if (!PUSH || !told() || enrolled || Notification.permission !== 'granted') return; enrolled = true; failed = false; enroll().catch(() => { failed = true; if (D && idle()) draw(); }); };
+document.addEventListener('click', () => { if (PUSH && told() && !offered && Notification.permission === 'default') { offered = true; permit().then(() => { enable(); if (D && idle()) draw(); }); } });
+const HOME = `<p class="noteb"><b>الإشعارات على الآيفون</b>${navigator.standalone ? 'تحتاج نظام iOS 16.4 أو أحدث. حدّث الجوال من الإعدادات.' : 'تصلك فقط إذا كان النظام على الشاشة الرئيسية: افتح هذا الرابط في Safari، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». بعدها ادخل من الأيقونة الجديدة واضغط «سماح».'}</p>`;
 let enrolled = false, known = null, came = [], snd = null;
 document.addEventListener('pointerdown', () => { try { snd = snd || new AudioContext(); snd.resume(); } catch (e) {} });      // a browser gives sound only after a press
 const ring = () => { try { [880, 1175].forEach((hz, i) => { const o = snd.createOscillator(), g = snd.createGain(), s = snd.currentTime + i * .18; o.frequency.value = hz; g.gain.setValueAtTime(.25, s); g.gain.exponentialRampToValueAtTime(.001, s + .35); o.connect(g).connect(snd.destination); o.start(s); o.stop(s + .36); }); } catch (e) {} };
@@ -134,8 +142,12 @@ function client() {
   $('#staff').onclick = login;
 }
 function login() {
-  solo(`<div class="card"><h1>دخول الموظفين</h1><form id="f"><label>رقم الجوال<input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="username" dir="ltr" required></label><label>الرمز<input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" dir="ltr" required></label><button class="go wide">دخول</button>${ERR}</form></div>`, '<button id="back">صفحة العميل</button>');
-  form('#f', async a => { const r = await call('login', {...a, home: 1}); keep(r.r.token); start(); seq++; D = r.home; draw(); });
+  solo(`<div class="card"><h1>دخول الموظفين</h1><form id="f"><label>رقم الجوال<input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="username" dir="ltr" required></label><label>الرمز<input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" dir="ltr" required></label><button class="go wide">دخول</button>${ERR}</form>${IPHONE ? HOME : ''}</div>`, '<button id="back">صفحة العميل</button>');
+  form('#f', async a => {
+    const p = PUSH && Notification.permission === 'default' && permit(); offered = true;
+    const r = await call('login', {...a, home: 1}); keep(r.r.token); start(); seq++; D = r.home; draw();
+    if (p) p.then(() => { enable(); if (D && idle()) draw(); });
+  });
   $('#back').onclick = client;
 }
 const start = () => { hush(); tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
@@ -154,13 +166,13 @@ function draw() {
   document.body.classList.remove('nav'); drawn = JSON.stringify(D); news();
   $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
     <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? CO : tab === 'tx' && eng ? esc(D.stages[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.stages[m] || {manager: 'المدير', overseer: 'المشرف العام'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
-    <main>${shown}${tab !== menu[0] || m === 'reception' ? '' : PUSH && Notification.permission === 'default' ? `<form id="ntf" class="noteb"><p style="margin:0 0 8px">فعّل الإشعارات ليصلك تنبيه على هذا الجهاز عند وصول معاملة إلى ${eng ? 'قسمك' : 'أي قسم'}، حتى والموقع مقفل.</p><button class="go">${ic('bell')}تفعيل الإشعارات</button>${ERR}</form>` : IPHONE ? '<p class="noteb"><b>الإشعارات على الآيفون</b>اضغط زر المشاركة في Safari، ثم «إضافة إلى الشاشة الرئيسية». بعدها افتح النظام من الأيقونة الجديدة وفعّل الإشعارات.</p>' : ''}${m === 'overseer' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
+    <main>${shown}${tab !== menu[0] || m === 'reception' ? '' : PUSH && Notification.permission === 'denied' ? '<p class="noteb red"><b>الإشعارات ممنوعة على هذا الجهاز</b>افتح إعدادات الجهاز أو المتصفح، واسمح لإشعارات هذا الموقع، ثم حدّث الصفحة.</p>' : PUSH && (failed || Notification.permission === 'default') ? `<form id="ntf" class="noteb"><p style="margin:0 0 8px">${failed ? 'لم يكتمل تفعيل الإشعارات. اضغط الزر للمحاولة مرة أخرى.' : `فعّل الإشعارات ليصلك تنبيه على هذا الجهاز عند وصول معاملة إلى ${eng ? 'قسمك' : 'أي قسم'}، حتى والموقع مقفل.`}</p><button class="go">${ic('bell')}تفعيل الإشعارات</button>${ERR}</form>` : IPHONE ? HOME : ''}${m === 'overseer' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
   shown = '';
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
   $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('tx', {state: 'late'}); else if (n) open(n.number); };
-  form('#ntf', async () => { if (await Notification.requestPermission() === 'granted') { enrolled = true; try { await enroll(); } catch (e) { enrolled = false; throw new Error('تعذر تفعيل الإشعارات. حدّث الصفحة وحاول مرة أخرى، أو جرّب متصفح Chrome.'); } } if (D) draw(); });
-  if (PUSH && m !== 'reception' && !enrolled && Notification.permission === 'granted') { enrolled = true; enroll().catch(() => {}); }      // after every sign-in: this device belongs to whoever is in
+  form('#ntf', async () => { if (await permit() === 'granted') { enrolled = true; try { await enroll(); failed = false; } catch (e) { enrolled = false; failed = true; throw new Error('تعذر تفعيل الإشعارات. حدّث الصفحة وحاول مرة أخرى.'); } } if (D) draw(); });
+  enable();      // after every sign-in: this device belongs to whoever is in
   $('#out').onclick = async () => { try { await call('logout', {url: PUSH && (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint}); } catch (e) {} keep(''); D = null; client(); };
   (BIND[tab] || (() => {}))(); openers();
 }
