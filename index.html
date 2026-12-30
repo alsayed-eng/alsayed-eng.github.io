@@ -155,13 +155,13 @@ function login() {
 const start = () => { hush(); tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
 
 /* staff frame */
-const MENU = {manager: ['home', 'log', 'tx', 'add', 'print', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'log', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], arch: ['tx', 'add', 'print'], str: ['tx', 'add', 'print'], finance: ['home', 'log', 'tx', 'add', 'print', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients', 'log'], review: ['tx'], print: ['tx']};
-const TAB = {log: ['الإشعارات', 'bell'], home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], print: ['قسم الطباعة', 'print'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
+const MENU = {manager: ['home', 'log', 'tx', 'add', 'print', 'visits', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'log', 'tx', 'add', 'visits', 'clients', 'reports', 'staff', 'set'], arch: ['tx', 'add', 'print'], str: ['tx', 'add', 'print'], finance: ['home', 'log', 'tx', 'add', 'print', 'visits', 'clients', 'reports', 'staff', 'set'], reception: ['visits', 'tx', 'clients', 'log'], review: ['tx'], print: ['tx']};
+const TAB = {visits: ['تسجيل العملاء', 'user'], log: ['الإشعارات', 'bell'], home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], print: ['قسم الطباعة', 'print'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
 async function load() { const n = ++seq, d = await call('home'); if (n === seq) { D = d; draw(); } }
 // An action brings the new lists back with its answer.
 const run = async (action, args) => { const r = await call(action, {...args, home: 1}); seq++; D = r.home; return r.r; };
 // Refresh behind the page: drawn only when something changed, never while someone is typing or has a transaction open.
-const idle = () => ['home', 'log', 'tx', 'clients', 'reports'].concat(tab === 'print' && ![...$$('#f input')].some(x => x.value) ? 'print' : []).includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName);
+const idle = () => ['home', 'log', 'tx', 'clients', 'reports'].concat(['print', 'visits'].includes(tab) && ![...$$('#f input,#f select')].some(x => x.value) ? tab : []).includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName);
 const quiet = () => { const n = ++seq; return call('home').then(d => { if (n !== seq || !D) return; D = d; news(); if (JSON.stringify(d) !== drawn && idle()) draw(); }).catch(() => {}); };
 // Who did what. Opening the page reads them; what was new at that moment stays marked while the page is open.
 let cut = 0;
@@ -215,7 +215,11 @@ const prints = () => {
   return `<div class="row" style="margin-bottom:14px">${b('', !old, `جديدة (${l.length})`)}${b('old', old, `سابقة (${o.length})`)}</div>${!old ? table(l) : o.length ? `<table class="stack"><thead><tr>${['رقم المعاملة', 'اسم العميل', 'طبعها', 'تاريخ الطباعة', 'أين المعاملة الآن', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${o.map(t => `<tr>${td('رقم المعاملة', `<span class="no">${esc(t.number)}</span>`)}${td('اسم العميل', `<span>${esc(t.client)}<small class="mute" style="display:block">أضافها ${esc(t.by)}</small></span>`)}${td('طبعها', esc(t.who))}${td('تاريخ الطباعة', at(t.at))}${td('أين المعاملة الآن', t.dept ? esc(D.stages[t.dept]) : '<span class="tag d">مكتملة</span>')}<td class="act">${D.tx.some(x => x.number === t.number) ? `<button data-open="${esc(t.number)}">${ic('eye')}عرض</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">تظهر هنا المعاملات بعد «تم الطباعة».</p>'}`;
 };
 const VIEW = {
-  log: () => `<section class="card">${D.acts.length ? `<ul class="acts">${D.acts.map(a => `<li class="${!a.mine && a.at > cut ? 'un' : ''}"><p><b>${esc(a.who)}</b>${a.role && a.role !== a.who ? ` <span class="mute">(${esc(a.role)})</span>` : ''} ${esc(a.what)}<br><span class="no">${esc(a.number)}</span> — ${esc(a.client)}${a.more ? `<small>${esc(a.more)}</small>` : ''}<small>${at(a.at)}</small></p>${D.tx.some(t => t.number === a.number) ? `<button data-open="${esc(a.number)}">${ic('eye')}عرض</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">لا توجد إشعارات بعد.</p>'}</section>`,
+  visits() {
+    const l = D.visits, e = l.find(v => v.id === F.edit) || {}, can = ['reception', 'manager'].includes(D.me.role), H = ['اسم العميل', 'رقم الجوال', 'الخدمة', 'تاريخ الزيارة', 'سجله', ''];
+    return `${can ? `<section class="card"><h2>${e.id ? 'تعديل بيانات العميل' : 'تسجيل عميل'}</h2><form id="f" autocomplete="off"><div class="two"><label>اسم العميل<input id="vname" name="name" maxlength="80" value="${esc(e.name || '')}" required></label><label>رقم الجوال<input id="vphone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" value="${esc(e.phone || '')}" required></label></div><label>الخدمة<select id="vwhy" name="service" required><option value="">اختر</option>${D.services.map(x => `<option ${x === e.service ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="go wide">${e.id ? 'حفظ التعديل' : 'تسجيل العميل'}</button>${e.id ? '<button type="button" id="vno" class="wide" style="margin-top:10px">إلغاء</button>' : ''}${ERR}</form></section>` : ''}<section class="card"><h2>العملاء المسجلون</h2>${l.length ? `<table class="stack"><thead><tr>${H.slice(0, can ? 6 : 5).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${l.map(v => `<tr>${td(H[0], esc(v.name))}${td(H[1], `<span class="no">${esc(v.phone)}</span>`)}${td(H[2], esc(v.service))}${td(H[3], at(v.at))}${td(H[4], esc(v.by))}${can ? `<td class="act"><span class="row"><button data-vedit="${v.id}">تعديل</button><button class="bad" data-vdel="${v.id}">حذف</button></span></td>` : ''}</tr>`).join('')}</tbody></table>` : '<p class="mute">لا يوجد عملاء مسجلون بعد.</p>'}</section>`;
+  },
+  log: () => `<section class="card">${D.acts.length ? `<ul class="acts">${D.acts.map(a => `<li class="${!a.mine && a.at > cut ? 'un' : ''}"><p><b>${esc(a.who)}</b>${a.role && a.role !== a.who ? ` <span class="mute">(${esc(a.role)})</span>` : ''} ${esc(a.what)}<br>${a.number ? `<span class="no">${esc(a.number)}</span> — ` : ''}${esc(a.client)}${a.more ? `<small>${esc(a.more)}</small>` : ''}<small>${at(a.at)}</small></p>${D.tx.some(t => t.number === a.number) ? `<button data-open="${esc(a.number)}">${ic('eye')}عرض</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">لا توجد إشعارات بعد.</p>'}</section>`,
   home() {
     const open = D.tx.filter(t => !t.done), late = open.filter(t => t.late), wait = open.filter(t => t.dept === 'review').length, k = (c, s, n, l, i) => `<button class="${c}" data-state="${s}"><span><b>${n}</b><span>${l}</span></span><i>${ic(i)}</i></button>`;
     return `${ERR}${wait ? `<div class="card row" style="margin-bottom:16px"><b>في قسم الإرسال والمراجعة النهائية: ${wait}</b><button class="go" id="rev">عرض</button></div>` : ''}<div class="kpi">${k('k1', '', D.tx.length, 'إجمالي المعاملات', 'layers')}${k('k3', 'done', D.tx.length - open.length, 'مكتملة', 'check')}${k('k2', 'work', open.length - late.length, 'قيد العمل', 'clock')}${k('k4', 'late', late.length, 'معاملات متأخرة', 'warn')}</div>
@@ -245,6 +249,12 @@ const payBind = () => $$('[data-pay],[data-amount],[data-got]').forEach(s => s.o
   try { await run('pay', {number, [k]: s.value}); draw(); } catch (e) { s.disabled = false; s.value = D.paid.find(t => t.number === number)[k]; throw e; }      // what was not saved does not stay on the screen
 }));
 const BIND = {
+  visits() {
+    form('#f', async a => { const id = F.edit; await run('visit', {...a, ...(id ? {id} : {})}); F.edit = 0; shown = `<p class="noteb" role="status"><b>${id ? 'حُفظ التعديل' : 'تم تسجيل العميل'}</b>${esc(a.name)}</p>`; draw(); scrollTo(0, 0); });
+    if ($('#vno')) $('#vno').onclick = () => { F.edit = 0; draw(); };
+    $$('[data-vedit]').forEach(b => b.onclick = () => { F.edit = +b.dataset.vedit; draw(); scrollTo(0, 0); $('#vname').focus(); });
+    $$('[data-vdel]').forEach(b => b.onclick = () => { if (confirm('حذف تسجيل هذا العميل؟')) work(b.parentNode, async () => { await run('visit', {id: +b.dataset.vdel, gone: 1}); F.edit = 0; draw(); }); });
+  },
   reports: payBind,
   home() {
     if ($('#rev')) $('#rev').onclick = () => go('tx', {dept: 'review'});
