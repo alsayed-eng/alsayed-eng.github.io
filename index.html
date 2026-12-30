@@ -23,6 +23,7 @@ input,select,textarea{display:block;width:100%;min-height:48px;margin-top:5px;pa
 aside{background:var(--p);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow-y:auto}
 aside img{width:128px;height:128px;margin:0 auto 14px;border-radius:12px}
 aside button{display:flex;gap:12px;align-items:center;background:none;border:0;color:#efe9f6;text-align:start;min-height:48px;font-weight:500}aside button:hover{background:var(--p2)}aside .on{background:var(--g);color:var(--p);font-weight:700}aside .on:hover{background:var(--g)}
+aside button u{margin-inline-start:auto;background:var(--red);color:#fff;border-radius:20px;font-size:13px;line-height:24px;min-width:24px;padding:0 6px;text-align:center;text-decoration:none}.acts{list-style:none;margin:0;padding:0}.acts li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:14px 10px;border-bottom:1px solid var(--line)}.acts li:last-child{border:0}.acts li.un{background:#f8eddf;border-radius:10px}.acts p{margin:0;overflow-wrap:anywhere}.acts small{display:block;color:var(--mute);white-space:pre-line}.acts button{display:inline-flex;gap:6px;align-items:center;flex:none;padding:4px 12px}
 aside .end{margin-top:auto;border-top:1px solid #ffffff38;padding-top:12px;display:grid}aside .end span{display:flex;gap:12px;padding:6px 16px;align-items:center}
 .top{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;gap:14px;align-items:center}.top h1{flex:1}.top div{line-height:1.3;text-align:end}.top small{color:var(--mute)}
 #menu,#shade{display:none}#bell{position:relative;padding:6px 11px;display:grid;place-items:center}#bell b{position:absolute;top:-7px;inset-inline-start:-7px;background:var(--red);color:#fff;border-radius:20px;font-size:13px;line-height:22px;min-width:22px;padding:0 5px}
@@ -154,30 +155,34 @@ function login() {
 const start = () => { hush(); tab = shown = look = ''; F = {dept: '', state: '', q: ''}; };
 
 /* staff frame */
-const MENU = {manager: ['home', 'tx', 'add', 'print', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], arch: ['tx', 'add', 'print'], str: ['tx', 'add', 'print'], finance: ['home', 'tx', 'add', 'print', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients'], review: ['tx'], print: ['tx']};
-const TAB = {home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], print: ['قسم الطباعة', 'print'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
+const MENU = {manager: ['home', 'log', 'tx', 'add', 'print', 'clients', 'reports', 'staff', 'set'], overseer: ['home', 'log', 'tx', 'add', 'clients', 'reports', 'staff', 'set'], arch: ['tx', 'add', 'print'], str: ['tx', 'add', 'print'], finance: ['home', 'log', 'tx', 'add', 'print', 'clients', 'reports', 'staff', 'set'], reception: ['tx', 'add', 'clients', 'log'], review: ['tx'], print: ['tx']};
+const TAB = {log: ['الإشعارات', 'bell'], home: ['الرئيسية', 'home'], tx: ['المعاملات', 'file'], add: ['إضافة معاملة', 'plus'], print: ['قسم الطباعة', 'print'], clients: ['العملاء', 'users'], reports: ['التقارير', 'chart'], staff: ['المهندسون', 'hat'], set: ['الإعدادات', 'gear']};
 async function load() { const n = ++seq, d = await call('home'); if (n === seq) { D = d; draw(); } }
 // An action brings the new lists back with its answer.
 const run = async (action, args) => { const r = await call(action, {...args, home: 1}); seq++; D = r.home; return r.r; };
 // Refresh behind the page: drawn only when something changed, never while someone is typing or has a transaction open.
-const idle = () => ['home', 'tx', 'clients', 'reports'].concat(tab === 'print' && ![...$$('#f input')].some(x => x.value) ? 'print' : []).includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName);
+const idle = () => ['home', 'log', 'tx', 'clients', 'reports'].concat(tab === 'print' && ![...$$('#f input')].some(x => x.value) ? 'print' : []).includes(tab) && !document.hidden && !$('#d').open && !/INPUT|SELECT/.test(document.activeElement?.tagName);
 const quiet = () => { const n = ++seq; return call('home').then(d => { if (n !== seq || !D) return; D = d; news(); if (JSON.stringify(d) !== drawn && idle()) draw(); }).catch(() => {}); };
+// Who did what. Opening the page reads them; what was new at that moment stays marked while the page is open.
+let cut = 0;
+const unread = () => { const n = D.acts ? D.acts.filter(a => !a.mine && a.at > D.read).length : 0; return n > 99 ? '99+' : n; };
+const reading = () => { const at = D.acts?.[0]?.at || 0; if (tab === 'log' && at > D.read) { D.read = at; call('read', {at}).catch(() => {}); } };
 function draw() {
-  const m = D.me.role, menu = MENU[m] || ['tx', 'add'], eng = D.me.dept, late = D.tx.filter(t => eng ? t.fresh : t.late).length, bell = eng ? 'المعاملات الجديدة' : 'المعاملات المتأخرة'; tab = menu.includes(tab) ? tab : menu[0];
+  const m = D.me.role, menu = MENU[m] || ['tx', 'add'], eng = D.me.dept, bell = eng ? 'المعاملات الجديدة' : 'الإشعارات'; tab = menu.includes(tab) ? tab : menu[0]; reading(); const late = eng ? D.tx.filter(t => t.fresh).length : unread();
   document.body.classList.remove('nav'); drawn = JSON.stringify(D); news();
-  $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
+  $('#v').innerHTML = `<div class="app"><aside><img src="${LOGO}" alt="ALSAYED">${menu.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(TAB[k][1])}${TAB[k][0]}${k === 'log' && unread() ? `<u>${unread()}</u>` : ''}</button>`).join('')}<div class="end"><span>${ic('user')}${esc(D.me.name)}</span><button id="out">${ic('out')}تسجيل خروج</button></div></aside><div id="shade"></div>
     <div><div class="top"><button id="menu" aria-label="القائمة">${ic('menu')}</button><h1>${tab === 'home' ? CO : tab === 'tx' && eng ? esc(D.stages[m]) : TAB[tab][0]}</h1><div class="who"><b>${esc(D.me.name)}</b><br><small>${esc(D.stages[m] || {manager: 'المدير', overseer: 'المشرف العام'}[m])}</small></div><button id="bell" aria-label="${bell}: ${late}" title="${bell}">${ic('bell')}${late ? `<b>${late}</b>` : ''}</button></div>
     <main>${shown}${tab !== menu[0] || m === 'reception' ? '' : PUSH && Notification.permission === 'denied' ? '<p class="noteb red"><b>الإشعارات ممنوعة على هذا الجهاز</b>افتح إعدادات الجهاز أو المتصفح، واسمح لإشعارات هذا الموقع، ثم حدّث الصفحة.</p>' : PUSH && (failed || Notification.permission === 'default') ? `<form id="ntf" class="noteb"><p style="margin:0 0 8px">${failed ? 'لم يكتمل تفعيل الإشعارات. اضغط الزر للمحاولة مرة أخرى.' : `فعّل الإشعارات ليصلك تنبيه على هذا الجهاز عند وصول معاملة إلى ${D.me.own ? 'قسمك' : 'أي قسم'}، حتى والموقع مقفل.`}</p><button class="go">${ic('bell')}تفعيل الإشعارات</button>${ERR}</form>` : IPHONE ? HOME : ''}${m !== 'manager' && tab === 'set' ? `<p class="mute">للاطلاع فقط.</p><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${VIEW[tab]()}</fieldset>` : VIEW[tab]()}</main></div></div>`;
   shown = '';
   $$('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#menu').onclick = () => document.body.classList.add('nav'); $('#shade').onclick = () => document.body.classList.remove('nav');
-  $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('tx', {state: 'late'}); else if (n) open(n.number); };
+  $('#bell').onclick = () => { const n = D.tx.find(t => t.fresh); if (!eng) go('log'); else if (n) open(n.number); };
   form('#ntf', async () => { if (await permit() === 'granted') { enrolled = true; try { await enroll(); failed = false; } catch (e) { enrolled = false; failed = true; throw new Error('تعذر تفعيل الإشعارات. حدّث الصفحة وحاول مرة أخرى.'); } } if (D) draw(); });
   enable();      // after every sign-in: this device belongs to whoever is in
   $('#out').onclick = async () => { try { await call('logout', {url: PUSH && (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint}); } catch (e) {} keep(''); D = null; client(); };
   (BIND[tab] || (() => {}))(); openers();
 }
-const go = (k, f) => { tab = k; F = {dept: '', state: '', q: '', ...f}; draw(); quiet(); scrollTo(0, 0); };
+const go = (k, f) => { if (k === 'log') cut = D.read; tab = k; F = {dept: '', state: '', q: '', ...f}; draw(); quiet(); scrollTo(0, 0); };
 const openers = () => $$('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
 
 /* pieces */
@@ -210,6 +215,7 @@ const prints = () => {
   return `<div class="row" style="margin-bottom:14px">${b('', !old, `جديدة (${l.length})`)}${b('old', old, `سابقة (${o.length})`)}</div>${!old ? table(l) : o.length ? `<table class="stack"><thead><tr>${['رقم المعاملة', 'اسم العميل', 'طبعها', 'تاريخ الطباعة', 'أين المعاملة الآن', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${o.map(t => `<tr>${td('رقم المعاملة', `<span class="no">${esc(t.number)}</span>`)}${td('اسم العميل', `<span>${esc(t.client)}<small class="mute" style="display:block">أضافها ${esc(t.by)}</small></span>`)}${td('طبعها', esc(t.who))}${td('تاريخ الطباعة', at(t.at))}${td('أين المعاملة الآن', t.dept ? esc(D.stages[t.dept]) : '<span class="tag d">مكتملة</span>')}<td class="act">${D.tx.some(x => x.number === t.number) ? `<button data-open="${esc(t.number)}">${ic('eye')}عرض</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">تظهر هنا المعاملات بعد «تم الطباعة».</p>'}`;
 };
 const VIEW = {
+  log: () => `<section class="card">${D.acts.length ? `<ul class="acts">${D.acts.map(a => `<li class="${!a.mine && a.at > cut ? 'un' : ''}"><p><b>${esc(a.who)}</b>${a.role && a.role !== a.who ? ` <span class="mute">(${esc(a.role)})</span>` : ''} ${esc(a.what)}<br><span class="no">${esc(a.number)}</span> — ${esc(a.client)}${a.more ? `<small>${esc(a.more)}</small>` : ''}<small>${at(a.at)}</small></p>${D.tx.some(t => t.number === a.number) ? `<button data-open="${esc(a.number)}">${ic('eye')}عرض</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">لا توجد إشعارات بعد.</p>'}</section>`,
   home() {
     const open = D.tx.filter(t => !t.done), late = open.filter(t => t.late), wait = open.filter(t => t.dept === 'review').length, k = (c, s, n, l, i) => `<button class="${c}" data-state="${s}"><span><b>${n}</b><span>${l}</span></span><i>${ic(i)}</i></button>`;
     return `${ERR}${wait ? `<div class="card row" style="margin-bottom:16px"><b>في قسم الإرسال والمراجعة النهائية: ${wait}</b><button class="go" id="rev">عرض</button></div>` : ''}<div class="kpi">${k('k1', '', D.tx.length, 'إجمالي المعاملات', 'layers')}${k('k3', 'done', D.tx.length - open.length, 'مكتملة', 'check')}${k('k2', 'work', open.length - late.length, 'قيد العمل', 'clock')}${k('k4', 'late', late.length, 'معاملات متأخرة', 'warn')}</div>
